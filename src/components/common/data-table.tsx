@@ -65,7 +65,10 @@ export function DataTable<T>({
       page: 1,
     });
   return (
-    <div className={cn(query.isPlaceholderData && "opacity-60")} aria-busy={query.isPlaceholderData}>
+    <div
+      className={cn(query.isPlaceholderData && "opacity-60")}
+      aria-busy={query.isPlaceholderData}
+    >
       <Table aria-label={label} className="text-[13px]">
         <TableHeader>
           <TableRow className="border-border bg-muted/60 hover:bg-muted/60">

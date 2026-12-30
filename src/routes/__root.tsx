@@ -87,11 +87,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "Entity Registry | Aurumi" },
-      { name: "description", content: "Business identities and cross-system mappings across Aurumi applications and connectors." },
+      {
+        name: "description",
+        content:
+          "Business identities and cross-system mappings across Aurumi applications and connectors.",
+      },
       { name: "author", content: "Aurumi" },
       { name: "robots", content: "noindex" },
       { property: "og:title", content: "Entity Registry | Aurumi" },
-      { property: "og:description", content: "Business identities and cross-system mappings across Aurumi applications and connectors." },
+      {
+        property: "og:description",
+        content:
+          "Business identities and cross-system mappings across Aurumi applications and connectors.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

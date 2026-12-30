@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+# Entity Registry
+- Read `PROJECT_RULES.md` before changing code: it holds the layer boundaries and service rules, so adapters stay replaceable by the external FastAPI backend.
+- Persistence is browser-only (IndexedDB, localStorage fallback) behind `src/contracts`; add no cloud backend, because production is built separately.
+- UI code never imports `src/simulation`; `src/services` is the composition root, so swapping adapters touches one file.

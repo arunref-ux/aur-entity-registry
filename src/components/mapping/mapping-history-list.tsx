@@ -18,7 +18,9 @@ export function MappingHistoryList({ source }: { source: SourceRecordView }) {
               <span className="font-mono text-xs text-muted-foreground">
                 {entity.entity.displayId}
               </span>
-              <StatusBadge status={mapping.mappingStatus === "REJECTED" ? "REJECTED" : "INACTIVE"} />
+              <StatusBadge
+                status={mapping.mappingStatus === "REJECTED" ? "REJECTED" : "INACTIVE"}
+              />
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {mapping.effectiveFrom &&

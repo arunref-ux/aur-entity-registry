@@ -25,7 +25,10 @@ export function ResolutionCheck({ source }: { source: SourceRecordView }) {
   );
   const result = query.data?.results[0];
   return (
-    <section aria-label="Identity resolution" className="rounded-md border border-border bg-card p-4">
+    <section
+      aria-label="Identity resolution"
+      className="rounded-md border border-border bg-card p-4"
+    >
       <h3 className="text-sm font-semibold">Identity resolution</h3>
       <p className="mb-3 text-xs text-muted-foreground">
         What another application receives when it resolves this record. Suggestions are never

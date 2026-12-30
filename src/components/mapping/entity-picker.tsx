@@ -71,9 +71,13 @@ export function EntityPicker({
             {query.data.map(({ entity, native, evaluation }) => {
               const context = native?.details
                 .filter((d) =>
-                  ["Department", "Job profile", "Affiliated organisation", "City", "Organisation"].includes(
-                    d.label,
-                  ),
+                  [
+                    "Department",
+                    "Job profile",
+                    "Affiliated organisation",
+                    "City",
+                    "Organisation",
+                  ].includes(d.label),
                 )
                 .map((d) => d.value)
                 .join(" · ");

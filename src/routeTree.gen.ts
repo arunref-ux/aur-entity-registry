@@ -10,12 +10,33 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EntityTypesRouteImport } from './routes/entity-types'
+import { Route as HistoryRouteImport } from './routes/history'
+import { Route as ImplementationReferenceRouteImport } from './routes/implementation-reference'
 import { Route as MappingRouteImport } from './routes/mapping'
+import { Route as SimulationSettingsRouteImport } from './routes/simulation-settings'
 import { Route as SourceRecordsRouteImport } from './routes/source-records'
+import { Route as EntitiesIndexRouteImport } from './routes/entities.index'
+import { Route as EntitiesEntityIdRouteImport } from './routes/entities.$entityId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntityTypesRoute = EntityTypesRouteImport.update({
+  id: '/entity-types',
+  path: '/entity-types',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HistoryRoute = HistoryRouteImport.update({
+  id: '/history',
+  path: '/history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImplementationReferenceRoute = ImplementationReferenceRouteImport.update({
+  id: '/implementation-reference',
+  path: '/implementation-reference',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MappingRoute = MappingRouteImport.update({
@@ -23,40 +44,107 @@ const MappingRoute = MappingRouteImport.update({
   path: '/mapping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SimulationSettingsRoute = SimulationSettingsRouteImport.update({
+  id: '/simulation-settings',
+  path: '/simulation-settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SourceRecordsRoute = SourceRecordsRouteImport.update({
   id: '/source-records',
   path: '/source-records',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EntitiesIndexRoute = EntitiesIndexRouteImport.update({
+  id: '/entities/',
+  path: '/entities/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntitiesEntityIdRoute = EntitiesEntityIdRouteImport.update({
+  id: '/entities/$entityId',
+  path: '/entities/$entityId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/entity-types': typeof EntityTypesRoute
+  '/history': typeof HistoryRoute
+  '/implementation-reference': typeof ImplementationReferenceRoute
   '/mapping': typeof MappingRoute
+  '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
+  '/entities/$entityId': typeof EntitiesEntityIdRoute
+  '/entities/': typeof EntitiesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/entity-types': typeof EntityTypesRoute
+  '/history': typeof HistoryRoute
+  '/implementation-reference': typeof ImplementationReferenceRoute
   '/mapping': typeof MappingRoute
+  '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
+  '/entities/$entityId': typeof EntitiesEntityIdRoute
+  '/entities': typeof EntitiesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/entity-types': typeof EntityTypesRoute
+  '/history': typeof HistoryRoute
+  '/implementation-reference': typeof ImplementationReferenceRoute
   '/mapping': typeof MappingRoute
+  '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
+  '/entities/$entityId': typeof EntitiesEntityIdRoute
+  '/entities/': typeof EntitiesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/mapping' | '/source-records'
+  fullPaths:
+    | '/'
+    | '/entity-types'
+    | '/history'
+    | '/implementation-reference'
+    | '/mapping'
+    | '/simulation-settings'
+    | '/source-records'
+    | '/entities/$entityId'
+    | '/entities/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/mapping' | '/source-records'
-  id: '__root__' | '/' | '/mapping' | '/source-records'
+  to:
+    | '/'
+    | '/entity-types'
+    | '/history'
+    | '/implementation-reference'
+    | '/mapping'
+    | '/simulation-settings'
+    | '/source-records'
+    | '/entities/$entityId'
+    | '/entities'
+  id:
+    | '__root__'
+    | '/'
+    | '/entity-types'
+    | '/history'
+    | '/implementation-reference'
+    | '/mapping'
+    | '/simulation-settings'
+    | '/source-records'
+    | '/entities/$entityId'
+    | '/entities/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  EntityTypesRoute: typeof EntityTypesRoute
+  HistoryRoute: typeof HistoryRoute
+  ImplementationReferenceRoute: typeof ImplementationReferenceRoute
   MappingRoute: typeof MappingRoute
+  SimulationSettingsRoute: typeof SimulationSettingsRoute
   SourceRecordsRoute: typeof SourceRecordsRoute
+  EntitiesEntityIdRoute: typeof EntitiesEntityIdRoute
+  EntitiesIndexRoute: typeof EntitiesIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -68,11 +156,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/entity-types': {
+      id: '/entity-types'
+      path: '/entity-types'
+      fullPath: '/entity-types'
+      preLoaderRoute: typeof EntityTypesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/history': {
+      id: '/history'
+      path: '/history'
+      fullPath: '/history'
+      preLoaderRoute: typeof HistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/implementation-reference': {
+      id: '/implementation-reference'
+      path: '/implementation-reference'
+      fullPath: '/implementation-reference'
+      preLoaderRoute: typeof ImplementationReferenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mapping': {
       id: '/mapping'
       path: '/mapping'
       fullPath: '/mapping'
       preLoaderRoute: typeof MappingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/simulation-settings': {
+      id: '/simulation-settings'
+      path: '/simulation-settings'
+      fullPath: '/simulation-settings'
+      preLoaderRoute: typeof SimulationSettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/source-records': {
@@ -82,13 +198,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SourceRecordsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/entities/': {
+      id: '/entities/'
+      path: '/entities'
+      fullPath: '/entities/'
+      preLoaderRoute: typeof EntitiesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entities/$entityId': {
+      id: '/entities/$entityId'
+      path: '/entities/$entityId'
+      fullPath: '/entities/$entityId'
+      preLoaderRoute: typeof EntitiesEntityIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  EntityTypesRoute: EntityTypesRoute,
+  HistoryRoute: HistoryRoute,
+  ImplementationReferenceRoute: ImplementationReferenceRoute,
   MappingRoute: MappingRoute,
+  SimulationSettingsRoute: SimulationSettingsRoute,
   SourceRecordsRoute: SourceRecordsRoute,
+  EntitiesEntityIdRoute: EntitiesEntityIdRoute,
+  EntitiesIndexRoute: EntitiesIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

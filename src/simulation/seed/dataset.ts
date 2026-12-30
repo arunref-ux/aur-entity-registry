@@ -210,6 +210,9 @@ class TenantBuilder {
     this.addContacts(contacts);
     for (const device of seed.essl)
       this.addEssl(this.instance("ESSL", device.id, device.name, device.namespace), device.records);
+    // History is listed by sequence, so sequence must follow time.
+    this.events.sort((a, b) => Date.parse(a.performedAt) - Date.parse(b.performedAt));
+    this.events.forEach((event, i) => (event.sequence = i + 1));
   }
 
   private instance(

@@ -174,3 +174,71 @@
     color: var(--color-foreground);
   }
 }
+
+/* Rendered Implementation Reference Markdown. */
+@layer components {
+  .reference {
+    font-size: 0.875rem;
+    line-height: 1.65;
+    h1 {
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+    h2 {
+      margin-top: 2.25rem;
+      padding-bottom: 0.375rem;
+      border-bottom: 1px solid var(--color-border);
+      font-size: 1.0625rem;
+      font-weight: 600;
+      scroll-margin-top: 5rem;
+    }
+    h3 {
+      margin-top: 1.25rem;
+      font-weight: 600;
+    }
+    p,
+    ul,
+    ol,
+    pre,
+    table {
+      margin-top: 0.75rem;
+    }
+    p,
+    li {
+      max-width: 75ch;
+    }
+    ul {
+      list-style: disc;
+      padding-left: 1.25rem;
+    }
+    ol {
+      list-style: decimal;
+      padding-left: 1.25rem;
+    }
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.8125em;
+    }
+    pre {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      background: var(--color-muted);
+      padding: 0.875rem;
+    }
+    table {
+      width: 100%;
+      font-size: 0.8125rem;
+    }
+    th,
+    td {
+      border: 1px solid var(--color-border);
+      padding: 0.4rem 0.6rem;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--color-muted);
+      font-weight: 600;
+    }
+  }
+}

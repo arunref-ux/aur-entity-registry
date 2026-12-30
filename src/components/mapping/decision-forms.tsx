@@ -183,7 +183,9 @@ export function ManualForm({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep current mapping</AlertDialogCancel>
-            <AlertDialogAction onClick={() => establish.mutate()}>Replace mapping</AlertDialogAction>
+            <AlertDialogAction onClick={() => establish.mutate()}>
+              Replace mapping
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

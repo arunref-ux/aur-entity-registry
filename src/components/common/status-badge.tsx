@@ -35,7 +35,11 @@ const STATUSES: Record<
 export const statusLabel = (status: string): string => STATUSES[status]?.label ?? status;
 
 export function StatusBadge({ status }: { status: string }) {
-  const { label, tone, icon: Icon } = STATUSES[status] ?? {
+  const {
+    label,
+    tone,
+    icon: Icon,
+  } = STATUSES[status] ?? {
     label: status,
     tone: "neutral" as const,
     icon: Circle,

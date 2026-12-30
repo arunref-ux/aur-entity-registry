@@ -13,16 +13,19 @@ import type { Permission } from "@/domain/access";
 export const NAVIGATION = [
   {
     section: "Overview",
-    items: [
-      { to: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" },
-    ],
+    items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" }],
   },
   {
     section: "Entity Management",
     items: [
       { to: "/entities", label: "Entities", icon: Boxes, permission: "entity.view" },
       { to: "/source-records", label: "Source Records", icon: Database, permission: "source.view" },
-      { to: "/mapping", label: "Entity Mapping", icon: GitCompareArrows, permission: "mapping.view" },
+      {
+        to: "/mapping",
+        label: "Entity Mapping",
+        icon: GitCompareArrows,
+        permission: "mapping.view",
+      },
       { to: "/history", label: "Mapping History", icon: History, permission: "history.view" },
     ],
   },

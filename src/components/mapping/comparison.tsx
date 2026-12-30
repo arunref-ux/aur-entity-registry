@@ -40,10 +40,7 @@ export function Comparison({
   return (
     <div className="space-y-4">
       <div className="grid gap-3 md:grid-cols-2">
-        <section
-          aria-label="Source Record"
-          className="rounded-md border border-border bg-card p-4"
-        >
+        <section aria-label="Source Record" className="rounded-md border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Source Record</h3>
             <StatusBadge status={source.record.sourceStatus} />
@@ -65,10 +62,7 @@ export function Comparison({
             <FreshnessNotice freshness={data.sourceFreshness} />
           </div>
         </section>
-        <section
-          aria-label="Target Entity"
-          className="rounded-md border border-border bg-card p-4"
-        >
+        <section aria-label="Target Entity" className="rounded-md border border-border bg-card p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Target Entity</h3>
             <StatusBadge status={target.entity.status} />
