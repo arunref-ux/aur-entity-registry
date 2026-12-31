@@ -20,11 +20,13 @@ export function FilterSelect({
   value,
   options,
   onChange,
+  disabled = false,
 }: {
   label: string;
   value: string;
   options: Option[];
   onChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -32,7 +34,11 @@ export function FilterSelect({
       <label htmlFor={id} className="mb-1 block text-xs text-muted-foreground">
         {label}
       </label>
-      <Select value={value || "ALL"} onValueChange={(v) => onChange(v === "ALL" ? "" : v)}>
+      <Select
+        disabled={disabled}
+        value={value || "ALL"}
+        onValueChange={(v) => onChange(v === "ALL" ? "" : v)}
+      >
         <SelectTrigger id={id} className="h-8 w-full bg-card text-xs">
           <SelectValue />
         </SelectTrigger>

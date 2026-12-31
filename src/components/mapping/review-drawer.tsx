@@ -16,10 +16,12 @@ export function ReviewDrawer({
   sourceRecordId,
   onClose,
   proposedEntityId,
+  originatingEntityId,
 }: {
   sourceRecordId: string;
   onClose: () => void;
   proposedEntityId?: string | undefined;
+  originatingEntityId?: string | undefined;
 }) {
   const query = useApi(["source-record", sourceRecordId], (s) =>
     s.connectorRegistry.getSourceRecord(sourceRecordId),
@@ -48,7 +50,13 @@ export function ReviewDrawer({
           {query.error ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : view ? (
-            <ReviewBody source={view} onClose={onClose} proposedEntityId={proposedEntityId} />
+            <ReviewBody
+              source={view}
+              onClose={onClose}
+              proposedEntityId={proposedEntityId}
+              originatingEntityId={originatingEntityId}
+              onRefresh={() => void query.refetch()}
+            />
           ) : (
             <LoadingState />
           )}
@@ -62,18 +70,29 @@ function ReviewBody({
   source,
   onClose,
   proposedEntityId,
+  originatingEntityId,
+  onRefresh,
 }: {
   source: SourceRecordView;
   onClose: () => void;
   proposedEntityId?: string | undefined;
+  originatingEntityId?: string | undefined;
+  onRefresh: () => void;
 }) {
   const { can } = usePermissions();
   const suggestedId =
     source.linked?.entity.entity.id ?? source.pending[0]?.entity.entity.id ?? null;
-  const [chosen, setChosen] = useState<string | null>(proposedEntityId ?? null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [registering, setRegistering] = useState(false);
-  const selectedId = chosen ?? suggestedId;
+  const requestedId = chosen ?? originatingEntityId ?? proposedEntityId ?? suggestedId;
+  const unavailableOrigin = Boolean(
+    originatingEntityId &&
+    chosen === null &&
+    requestedId !== source.linked?.entity.entity.id &&
+    !source.pending.some((p) => p.entity.entity.id === requestedId),
+  );
+  const selectedId = unavailableOrigin ? null : requestedId;
 
   if (source.nativeMasterEntityId)
     return (
@@ -116,6 +135,21 @@ function ReviewBody({
         }}
       />
     );
+  if (unavailableOrigin)
+    return (
+      <div className="space-y-5">
+        <p role="alert" className="text-sm text-warning">
+          The originating candidate is no longer available. Refresh or explicitly select a permitted
+          candidate.
+        </p>
+        <Button variant="outline" onClick={onRefresh}>
+          Refresh candidates
+        </Button>
+        <Candidates source={source} selectedId={null} onChoose={setChosen} />
+        <MappingHistoryList source={source} />
+        <ReadOnlyFooter onCancel={onClose} />
+      </div>
+    );
   if (!selectedId)
     return (
       <div className="space-y-5">
@@ -156,6 +190,41 @@ function ReviewBody({
   );
 }
 
+function Candidates({
+  source,
+  selectedId,
+  onChoose,
+}: {
+  source: SourceRecordView;
+  selectedId: string | null;
+  onChoose: (id: string) => void;
+}) {
+  return (
+    <div role="group" aria-label="Candidates" className="flex flex-wrap gap-2">
+      {source.pending.map(({ entity }) => {
+        const active = entity.entity.id === selectedId;
+        return (
+          <button
+            key={entity.entity.id}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChoose(entity.entity.id)}
+            className={cn(
+              "cursor-pointer rounded-md border border-border bg-card px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring",
+              active && "border-primary bg-accent",
+            )}
+          >
+            <span className="block font-medium">{entity.entity.displayName}</span>
+            <span className="font-mono text-xs text-muted-foreground">
+              {entity.masterReference ?? entity.entity.displayId}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function SelectedTarget({
   source,
   entityId,
@@ -183,28 +252,7 @@ function SelectedTarget({
   return (
     <div className="space-y-5">
       {source.pending.length > 1 && (
-        <div role="group" aria-label="Candidates" className="flex flex-wrap gap-2">
-          {source.pending.map(({ entity }) => {
-            const active = entity.entity.id === entityId;
-            return (
-              <button
-                key={entity.entity.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onChoose(entity.entity.id)}
-                className={cn(
-                  "cursor-pointer rounded-md border border-border bg-card px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring",
-                  active && "border-primary bg-accent",
-                )}
-              >
-                <span className="block font-medium">{entity.entity.displayName}</span>
-                <span className="font-mono text-xs text-muted-foreground">
-                  {entity.masterReference ?? entity.entity.displayId}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <Candidates source={source} selectedId={entityId} onChoose={onChoose} />
       )}
       {comparison.error ? (
         <ErrorState error={comparison.error} onRetry={() => void comparison.refetch()} />

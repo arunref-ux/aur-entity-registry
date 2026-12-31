@@ -29,6 +29,7 @@ export const Route = createFileRoute("/mapping")({
     ...FILTERS,
     record: text,
     target: text,
+    origin: text,
   }),
   head: () => pageHead("Entity Mapping", "Review and establish verified cross-system mappings."),
   component: () => (
@@ -84,6 +85,12 @@ function MappingPage() {
   const navigate = Route.useNavigate();
   const { can } = usePermissions();
   const options = useFilterOptions();
+  const target = useApi(
+    ["mapping-target", search.target],
+    (s) => s.entityRegistry.getEntity(search.target),
+    { enabled: Boolean(search.target) },
+  );
+  const entityType = search.target ? (target.data?.entityType.code ?? "") : search.entityType;
   const update = (change: Partial<typeof search>) =>
     void navigate({
       to: ".",
@@ -91,7 +98,7 @@ function MappingPage() {
       replace: true,
     });
   const query = useApi(
-    ["mappings", { ...search, record: "" }],
+    ["mappings", { ...search, record: "", entityType }],
     (s) =>
       s.entityMapping.listMappings({
         search: search.q,
@@ -101,10 +108,10 @@ function MappingPage() {
         application: search.application,
         instanceId: search.instance,
         namespace: search.namespace,
-        entityType: search.entityType,
+        entityType,
         mappingStatus: search.mappingStatus,
       }),
-    { keepPrevious: true },
+    { keepPrevious: true, enabled: !search.target || Boolean(target.data) },
   );
   const refresh = useCommand((s, _: void) => s.entityMapping.refreshSuggestions(), {
     success: (r) =>
@@ -116,7 +123,7 @@ function MappingPage() {
     search.application ||
     search.instance ||
     search.namespace ||
-    search.entityType ||
+    (!search.target && search.entityType) ||
     search.mappingStatus,
   );
   const open = (record: string) =>
@@ -201,6 +208,7 @@ function MappingPage() {
         </Panel>
       )}
       <InlineError error={refresh.error} />
+      <InlineError error={target.error} />
       <Panel className="mb-3 p-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <SearchField
@@ -228,13 +236,29 @@ function MappingPage() {
           />
           <FilterSelect
             label="Target entity type"
-            value={search.entityType}
+            value={entityType}
+            disabled={Boolean(search.target)}
             options={options.entityTypes}
             onChange={(entityType) => update({ entityType })}
           />
           <ClearFilters
             active={filtered}
-            onClear={() => void navigate({ to: ".", search: {}, replace: true })}
+            onClear={() =>
+              void navigate({
+                to: ".",
+                search: (prev) => ({
+                  ...prev,
+                  q: "",
+                  page: 1,
+                  application: "",
+                  instance: "",
+                  namespace: "",
+                  mappingStatus: "",
+                  entityType: prev.target ? entityType : "",
+                }),
+                replace: true,
+              })
+            }
           />
         </div>
       </Panel>
@@ -277,11 +301,12 @@ function MappingPage() {
           emptyText="Change or clear the filters to see more records."
         />
       </Panel>
-      {search.record && (
+      {search.record && (!search.target || target.data) && (
         <ReviewDrawer
-          key={search.record}
+          key={`${search.record}:${search.origin}:${search.target}`}
           sourceRecordId={search.record}
           proposedEntityId={search.target || undefined}
+          originatingEntityId={search.origin || undefined}
           onClose={() => open("")}
         />
       )}

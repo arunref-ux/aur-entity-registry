@@ -208,6 +208,11 @@ PostgreSQL should enforce non-overlapping verified windows with an exclusion con
 
 ## 12. Release Changes
 
+### Entity Registry v1.0 — Phase 1.1 Final Corrections
+
+- D04: Entity Details review preserves its originating canonical candidate, separately from manual linking; unavailable origins require refresh or explicit selection.
+- D04: Clear Filters retains the proposed linking target and its permitted compatible entity type. Navigation remains read-only.
+
 ### Entity Registry v1.0 — Phase 1.1
 
 - F01: current reviewed evidence validation, fresh decisions, justified weak/unsupported matches, evidence history.

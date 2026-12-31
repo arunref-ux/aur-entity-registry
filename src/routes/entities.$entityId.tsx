@@ -141,7 +141,11 @@ function SourceLinks({
         <li key={mapping.id}>
           <Link
             to="/mapping"
-            search={{ instance: source.instance.id, record: source.record.id }}
+            search={{
+              instance: source.instance.id,
+              record: source.record.id,
+              origin: mapping.canonicalEntityId,
+            }}
             className="flex items-center gap-3 px-4 py-2.5 text-sm hover:bg-muted"
           >
             <span className="w-16 shrink-0 font-mono text-xs">{source.record.sourceRecordId}</span>
