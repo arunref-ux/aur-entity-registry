@@ -27,6 +27,7 @@ export const snapshotOf = (
   effectiveFrom: mapping.effectiveFrom,
   effectiveUntil: mapping.effectiveUntil,
   revision: mapping.revision,
+  evidence: mapping.matchingEvidence,
 });
 
 export interface EventInput {

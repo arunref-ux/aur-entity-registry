@@ -121,6 +121,18 @@ export function projectRegistry(
         .map((t) => t.code),
       lastReviewedAt: reviewed[0] ?? null,
       concurrencyToken: concurrencyToken(all),
+      nativeMasterEntityId:
+        instance.sourceType === "NATIVE_APPLICATION"
+          ? (own(tx.all("entities")).find((entity) => {
+              const ref = entity.masterSourceReference;
+              return (
+                ref?.sourceInstanceId === instance.id &&
+                ref.sourceObjectType === record.sourceObjectType &&
+                ref.sourceRecordId === record.sourceRecordId &&
+                record.namespace === instance.companyOrNamespace
+              );
+            })?.id ?? null)
+          : null,
     });
   }
   return { entities, sources };
@@ -137,6 +149,7 @@ export function filterSources(
       matches(query.namespace, v.record.namespace) &&
       matches(query.sourceStatus, v.record.sourceStatus) &&
       matches(query.connection, v.instance.connectionStatus) &&
+      matches(query.sourceType, v.instance.sourceType) &&
       (!query.entityType ||
         query.entityType === "ALL" ||
         v.compatibleTypes.includes(query.entityType)) &&

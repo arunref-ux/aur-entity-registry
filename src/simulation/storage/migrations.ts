@@ -10,7 +10,14 @@ export interface Migration {
 }
 
 /** Append a step whenever a stored record shape changes. Never edit a released step. */
-export const MIGRATIONS: Migration[] = [];
+export const MIGRATIONS: Migration[] = [
+  {
+    to: 2,
+    description:
+      "Phase 1.1 evidence snapshots on new decisions; preserve existing records and append-only history.",
+    migrate: () => {},
+  },
+];
 
 export const schemaVersionOf = (migrations: Migration[]): number => migrations.at(-1)?.to ?? 1;
 

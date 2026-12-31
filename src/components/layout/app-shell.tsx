@@ -19,7 +19,7 @@ function ReviewIndicator() {
     <Button asChild variant="ghost" size="icon-sm" className="relative">
       <Link
         to="/mapping"
-        search={{ mappingStatus: data?.counts.CONFLICT ? "CONFLICT" : "SUGGESTED" }}
+        search={{ mappingStatus: "PENDING" }}
         aria-label={`${count} mappings need review`}
         title={`${count} mappings need review`}
       >

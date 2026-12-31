@@ -26,7 +26,8 @@ import { listSourceViews, readSource, type ProviderMap } from "./connector-regis
 import { matches, matchesSearch } from "./paging";
 import { projectRegistry, REGISTRY_STORES, type RegistryProjection } from "./projections";
 
-const COMMAND_STORES: StoreName[] = [...REGISTRY_STORES, "mappingEvents", "users"];
+const OWNER_STORES: StoreName[] = ["teamMembers", "businessContacts", "esslEmployees"];
+const COMMAND_STORES: StoreName[] = [...REGISTRY_STORES, ...OWNER_STORES, "mappingEvents", "users"];
 
 const required = (reason: string | undefined, message: string): string => {
   const value = reason?.trim();
@@ -51,7 +52,8 @@ const masterRecord = (projection: RegistryProjection, view: EntityView) => {
       (s) =>
         s.instance.id === ref.sourceInstanceId &&
         s.record.sourceObjectType === ref.sourceObjectType &&
-        s.record.sourceRecordId === ref.sourceRecordId,
+        s.record.sourceRecordId === ref.sourceRecordId &&
+        s.record.namespace === s.instance.companyOrNamespace,
     )
   );
 };
@@ -91,6 +93,7 @@ class MappingCommand {
 
   /** Tenant, entity status and type compatibility (BR-01, BR-02, BR-15). */
   assertTarget(source: SourceRecordView, target: EntityView): void {
+    this.assertExternalOperation(source);
     if (target.entity.tenantId !== source.record.tenantId)
       throw new ApiError("ACCESS_DENIED", "Mappings across tenants are not permitted.");
     if (!source.compatibleTypes.includes(target.entityType.code))
@@ -100,6 +103,14 @@ class MappingCommand {
       );
     if (target.entity.status === "ARCHIVED" || target.entity.status === "INACTIVE")
       throw new ApiError("VALIDATION_FAILED", "The target entity is not active.");
+  }
+
+  assertExternalOperation(source: SourceRecordView): void {
+    if (source.nativeMasterEntityId)
+      throw new ApiError(
+        "VALIDATION_FAILED",
+        "Native Master Reference: this authoritative association is owned by its native application and cannot be reassigned, rejected or deactivated here.",
+      );
   }
 
   assertWindow(sourceKey: string, from: IsoTimestamp, replacing?: string): void {
@@ -183,15 +194,27 @@ export function createEntityMapping(
   providers: ProviderMap,
 ): EntityMappingService {
   /** Confirming identity needs current evidence, so both owning applications must respond. */
-  const assertEvidenceAvailable = async (
+  const currentEvidence = async (
     projection: RegistryProjection,
     source: SourceRecordView,
     target: EntityView,
     downstream: RequestOptions,
   ) => {
-    await providers[source.instance.provider].readLive(source.record, downstream);
+    const live = (await providers[source.instance.provider].readLive(source.record, downstream))
+      .data;
     const master = masterRecord(projection, target);
-    if (master) await providers[master.instance.provider].readLive(master.record, downstream);
+    if (target.entity.masterSourceReference && !master)
+      throw new ApiError(
+        "SOURCE_UNAVAILABLE",
+        "The target's authoritative master record is unavailable in your permitted scope. Verification is blocked.",
+      );
+    const native = master
+      ? (await providers[master.instance.provider].readLive(master.record, downstream)).data
+      : null;
+    return evaluateMatch(
+      { name: live.name, attributes: live.attributes },
+      { name: native?.name ?? target.entity.displayName, attributes: native?.attributes ?? {} },
+    );
   };
 
   const project = (ctx: CallContext, scope: InstanceScope) =>
@@ -201,6 +224,7 @@ export function createEntityMapping(
     projection: RegistryProjection,
     source: SourceRecordView,
     attributes: Record<string, string>,
+    sourceName: string,
     targets: EntityView[],
     downstream: RequestOptions,
   ): Promise<
@@ -228,7 +252,7 @@ export function createEntityMapping(
         entity,
         native: found,
         evaluation: evaluateMatch(
-          { name: source.record.sourceDisplayName, attributes },
+          { name: sourceName, attributes },
           {
             name: found?.name ?? entity.entity.displayName,
             attributes: found?.attributes ?? {},
@@ -242,15 +266,35 @@ export function createEntityMapping(
   const command = <T>(
     permission: Permission,
     options: RequestOptions | undefined,
-    before: (projection: RegistryProjection, downstream: RequestOptions) => Promise<void>,
-    run: (cmd: MappingCommand, ctx: CallContext, tx: WriteTx) => T,
+    before: (
+      projection: RegistryProjection,
+      downstream: RequestOptions,
+    ) => Promise<MatchEvaluation | void>,
+    run: (
+      cmd: MappingCommand,
+      ctx: CallContext,
+      tx: WriteTx,
+      evidence: MatchEvaluation | void,
+    ) => T,
   ) =>
     runtime.call(options, async (ctx, downstream) => {
       const scope = await authorise(access, permission, downstream);
-      await before(await project(ctx, scope), downstream);
-      return runtime.commit(ctx, COMMAND_STORES, (tx) =>
-        run(new MappingCommand(tx, ctx, scope), ctx, tx),
+      const stamp = await runtime.read(ctx, [...REGISTRY_STORES, ...OWNER_STORES], (tx) =>
+        JSON.stringify([...REGISTRY_STORES, ...OWNER_STORES].map((store) => tx.all(store))),
       );
+      const evidence = await before(await project(ctx, scope), downstream);
+      return runtime.commit(ctx, COMMAND_STORES, (tx) => {
+        if (
+          evidence &&
+          stamp !==
+            JSON.stringify([...REGISTRY_STORES, ...OWNER_STORES].map((store) => tx.all(store)))
+        )
+          throw new ApiError(
+            "STALE_REVISION",
+            "Identity evidence changed during the decision. Refresh the comparison and decide again.",
+          );
+        return run(new MappingCommand(tx, ctx, scope), ctx, tx, evidence);
+      });
     });
 
   return {
@@ -300,8 +344,14 @@ export function createEntityMapping(
                 ? null
                 : "This identity has no master record in a source application.",
           evaluation: evaluateMatch(
-            { name: source.record.sourceDisplayName, attributes: reading.attributes },
-            { name: target.entity.displayName, attributes: targetReading?.attributes ?? {} },
+            {
+              name: reading.native?.name ?? source.record.sourceDisplayName,
+              attributes: reading.attributes,
+            },
+            {
+              name: targetReading?.native?.name ?? target.entity.displayName,
+              attributes: targetReading?.attributes ?? {},
+            },
           ),
         };
       }),
@@ -312,6 +362,11 @@ export function createEntityMapping(
         const projection = await project(ctx, scope);
         const source = projection.sources.get(input.sourceRecordId);
         if (!source) throw new ApiError("NOT_FOUND", "No such source record in this tenant.");
+        if (source.nativeMasterEntityId)
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "Native Master Reference: use its shared native identifier directly; no self-reconciliation is required.",
+          );
         const targets = [...projection.entities.values()].filter(
           (t) =>
             source.compatibleTypes.includes(t.entityType.code) &&
@@ -337,7 +392,16 @@ export function createEntityMapping(
           CONFLICTING: 3,
           NONE: 4,
         };
-        return (await evaluateTargets(projection, source, reading.attributes, targets, downstream))
+        return (
+          await evaluateTargets(
+            projection,
+            source,
+            reading.attributes,
+            reading.native?.name ?? source.record.sourceDisplayName,
+            targets,
+            downstream,
+          )
+        )
           .sort((a, b) => rank[a.evaluation.label] - rank[b.evaluation.label])
           .slice(0, 25);
       }),
@@ -349,19 +413,28 @@ export function createEntityMapping(
         async (projection, downstream) => {
           for (const source of projection.sources.values()) {
             const found = source.pending.find((p) => p.mapping.id === input.mappingId);
-            if (found) await assertEvidenceAvailable(projection, source, found.entity, downstream);
+            if (found) return currentEvidence(projection, source, found.entity, downstream);
           }
+          return undefined;
         },
-        (cmd, ctx) => {
+        (cmd, ctx, _tx, evidence) => {
           const { mapping, source, entity } = cmd.load(input.mappingId, input.expectedRevision);
           if (!isPending(mapping))
             throw new ApiError("VALIDATION_FAILED", "Only a suggested mapping can be confirmed.");
           cmd.assertTarget(source, entity);
+          if (
+            !evidence ||
+            evidence.fingerprint !==
+              (input.reviewedFingerprint ?? mapping.matchingEvidence.fingerprint)
+          )
+            throw new ApiError(
+              "STALE_REVISION",
+              "Identity evidence has changed. Refresh the comparison and make a fresh decision.",
+            );
           // BR-07 / BR-08: weak or conflicting evidence needs an explicit human justification.
           const weak =
             mapping.mappingStatus === "CONFLICT" ||
-            mapping.matchingEvidence.label === "SIMILAR_NAME" ||
-            mapping.matchingEvidence.label === "CONFLICTING";
+            ["SIMILAR_NAME", "CONFLICTING", "NONE"].includes(evidence.label);
           const reason = weak
             ? required(
                 input.reason,
@@ -377,7 +450,11 @@ export function createEntityMapping(
           );
           return cmd.record(
             "MAPPING_CONFIRMED",
-            cmd.revise(mapping, cmd.verifiedFields(from, reason)),
+            cmd.revise(mapping, {
+              ...cmd.verifiedFields(from, reason),
+              matchingEvidence: toEvidence(evidence),
+              matchingMethod: evidence.method,
+            }),
             source,
             reason,
             { mapping, entity },
@@ -394,6 +471,7 @@ export function createEntityMapping(
           const { mapping, source, entity } = cmd.load(input.mappingId, input.expectedRevision);
           if (!isPending(mapping))
             throw new ApiError("VALIDATION_FAILED", "Only a suggested mapping can be rejected.");
+          cmd.assertExternalOperation(source);
           const reason = required(input.reason, "Enter a reason for the rejection.");
           const rejected = cmd.record(
             "SUGGESTION_REJECTED",
@@ -432,15 +510,23 @@ export function createEntityMapping(
             const target = projection.entities.get(input.entityId);
             if (!source || !target)
               throw new ApiError("NOT_FOUND", "The source record or entity was not found.");
-            await assertEvidenceAvailable(projection, source, target, downstream);
+            return currentEvidence(projection, source, target, downstream);
           },
-          (cmd, ctx) => {
+          (cmd, ctx, _tx, evidence) => {
             const source = cmd.projection.sources.get(input.sourceRecordId);
             const target = cmd.projection.entities.get(input.entityId);
             if (!source || !target)
               throw new ApiError("NOT_FOUND", "The source record or entity was not found.");
             if (source.concurrencyToken !== input.concurrencyToken) cmd.stale();
             cmd.assertTarget(source, target);
+            if (
+              !evidence ||
+              (input.reviewedFingerprint && input.reviewedFingerprint !== evidence.fingerprint)
+            )
+              throw new ApiError(
+                "STALE_REVISION",
+                "Identity evidence has changed. Refresh the comparison and make a fresh decision.",
+              );
             const reason = required(input.reason, "Enter a reason for the manual mapping.");
             const from = input.effectiveFrom ?? ctx.now;
             const mappings = cmd.mappingsOf(source.record.id);
@@ -487,7 +573,10 @@ export function createEntityMapping(
               candidate?.id,
               `${target.entity.displayId} was selected manually instead. ${reason}`,
             );
-            const fields = cmd.verifiedFields(from, reason);
+            const fields = {
+              ...cmd.verifiedFields(from, reason),
+              matchingEvidence: toEvidence(evidence),
+            };
             const next: EntityMapping = candidate
               ? cmd.revise(candidate, { ...fields, matchingMethod: "MANUAL_SELECTION" })
               : {
@@ -496,11 +585,6 @@ export function createEntityMapping(
                   canonicalEntityId: target.entity.id,
                   sourceRecordId: source.record.id,
                   matchingMethod: "MANUAL_SELECTION",
-                  matchingEvidence: {
-                    label: "NONE",
-                    explanation: `Selected by a reviewer. ${reason}`,
-                    fingerprint: "",
-                  },
                   createdAt: ctx.now,
                   updatedAt: ctx.now,
                   revision: 1,
@@ -530,6 +614,7 @@ export function createEntityMapping(
               "VALIDATION_FAILED",
               "Only a currently effective verified mapping can be deactivated.",
             );
+          cmd.assertExternalOperation(source);
           const reason = required(input.reason, "Enter a reason for the deactivation.");
           validTimestamp(input.effectiveUntil, "Effective date");
           const until = toMillis(input.effectiveUntil);
@@ -550,17 +635,6 @@ export function createEntityMapping(
             reason,
             { mapping, entity },
           );
-          const master = entity.entity.masterSourceReference;
-          if (
-            master?.sourceInstanceId === source.instance.id &&
-            master.sourceRecordId === source.record.sourceRecordId
-          )
-            tx.put("entities", {
-              ...entity.entity,
-              verificationStatus: "REQUIRES_REVIEW",
-              updatedAt: ctx.now,
-              version: entity.entity.version + 1,
-            });
           return next;
         },
       ),
@@ -570,7 +644,10 @@ export function createEntityMapping(
         const scope = await authorise(access, "mapping.review", downstream);
         const projection = await project(ctx, scope);
         const unmapped = [...projection.sources.values()].filter(
-          (v) => v.mappingStatus === "UNMAPPED" && v.record.sourceStatus === "ACTIVE",
+          (v) =>
+            v.mappingStatus === "UNMAPPED" &&
+            v.record.sourceStatus === "ACTIVE" &&
+            !v.nativeMasterEntityId,
         );
         const proposals: {
           source: SourceRecordView;
@@ -591,6 +668,7 @@ export function createEntityMapping(
             projection,
             source,
             live.data.attributes,
+            live.data.name,
             targets,
             downstream,
           );

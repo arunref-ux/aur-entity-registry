@@ -21,6 +21,7 @@ export const Route = createFileRoute("/source-records")({
     mappingStatus: text,
     sourceStatus: text,
     connection: text,
+    sourceType: text,
     record: text,
   }),
   head: () =>
@@ -58,6 +59,7 @@ function SourceRecordsPage() {
         mappingStatus: search.mappingStatus,
         sourceStatus: search.sourceStatus,
         connection: search.connection,
+        sourceType: search.sourceType,
       }),
     { keepPrevious: true },
   );
@@ -68,7 +70,8 @@ function SourceRecordsPage() {
     search.entityType ||
     search.mappingStatus ||
     search.sourceStatus ||
-    search.connection,
+    search.connection ||
+    search.sourceType,
   );
   const columns: Column<SourceRecordView>[] = [
     { header: "Source Application", sort: "application", cell: (v) => v.instance.applicationName },
@@ -114,8 +117,9 @@ function SourceRecordsPage() {
     {
       header: "Actions",
       cell: (v) => {
-        const verb =
-          v.mappingStatus === "UNMAPPED" && can("mapping.manual")
+        const verb = v.nativeMasterEntityId
+          ? "View native reference"
+          : v.mappingStatus === "UNMAPPED" && can("mapping.manual")
             ? "Establish mapping"
             : v.mappingStatus !== "VERIFIED" && can("mapping.review")
               ? "Review mapping"
@@ -187,6 +191,15 @@ function SourceRecordsPage() {
             value={search.sourceStatus}
             options={statusOptions(["ACTIVE", "INACTIVE"])}
             onChange={(sourceStatus) => update({ sourceStatus })}
+          />
+          <FilterSelect
+            label="Source kind"
+            value={search.sourceType}
+            options={[
+              { value: "NATIVE_APPLICATION", label: "Native application" },
+              { value: "EXTERNAL_CONNECTOR", label: "External connector" },
+            ]}
+            onChange={(sourceType) => update({ sourceType })}
           />
           <FilterSelect
             label="Connection"

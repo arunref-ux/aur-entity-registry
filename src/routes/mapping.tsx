@@ -24,7 +24,12 @@ const FILTERS = {
 };
 
 export const Route = createFileRoute("/mapping")({
-  validateSearch: z.object({ ...tableSearch("sourceRecordId"), ...FILTERS, record: text }),
+  validateSearch: z.object({
+    ...tableSearch("sourceRecordId"),
+    ...FILTERS,
+    record: text,
+    target: text,
+  }),
   head: () => pageHead("Entity Mapping", "Review and establish verified cross-system mappings."),
   component: () => (
     <RequirePermission permission="mapping.view">
@@ -33,8 +38,9 @@ export const Route = createFileRoute("/mapping")({
   ),
 });
 
-const TABS: { value: keyof StatusCounts; label: string }[] = [
+const TABS: { value: keyof StatusCounts | "PENDING"; label: string }[] = [
   { value: "ALL", label: "All" },
+  { value: "PENDING", label: "Pending review" },
   { value: "UNMAPPED", label: "Unmapped" },
   { value: "SUGGESTED", label: "Suggested" },
   { value: "CONFLICT", label: "Conflict" },
@@ -67,6 +73,7 @@ function evidenceText(view: SourceRecordView): string {
 }
 
 function actionLabel(view: SourceRecordView, canReview: boolean, canMap: boolean): string {
+  if (view.nativeMasterEntityId) return "View";
   if (view.mappingStatus === "VERIFIED") return "View";
   if (view.mappingStatus === "UNMAPPED") return canMap ? "Map" : "View";
   return canReview ? "Review" : "View";
@@ -132,7 +139,10 @@ function MappingPage() {
       ),
     },
     { header: "Suggested / Verified Entity", cell: (v) => <TargetCell view={v} /> },
-    { header: "Matching Evidence", cell: evidenceText },
+    {
+      header: "Matching Evidence",
+      cell: (v) => (v.nativeMasterEntityId ? "Native Master Reference" : evidenceText(v)),
+    },
     {
       header: "Mapping Status",
       sort: "mappingStatus",
@@ -182,6 +192,14 @@ function MappingPage() {
           )
         }
       />
+      {search.target && (
+        <Panel className="mb-3 p-3">
+          <p className="text-sm">
+            Link Source Record: locate a compatible permitted record below. The selected entity
+            remains the proposed target; linking requires explicit confirmation.
+          </p>
+        </Panel>
+      )}
       <InlineError error={refresh.error} />
       <Panel className="mb-3 p-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -239,7 +257,11 @@ function MappingPage() {
             >
               {label}
               <span className="rounded-sm bg-neutral-soft px-1.5 text-xs tabular-nums">
-                {query.data?.counts[value] ?? "–"}
+                {value === "PENDING"
+                  ? query.data
+                    ? query.data.counts.SUGGESTED + query.data.counts.CONFLICT
+                    : "–"
+                  : (query.data?.counts[value] ?? "–")}
               </span>
             </button>
           ))}
@@ -256,7 +278,12 @@ function MappingPage() {
         />
       </Panel>
       {search.record && (
-        <ReviewDrawer key={search.record} sourceRecordId={search.record} onClose={() => open("")} />
+        <ReviewDrawer
+          key={search.record}
+          sourceRecordId={search.record}
+          proposedEntityId={search.target || undefined}
+          onClose={() => open("")}
+        />
       )}
     </>
   );

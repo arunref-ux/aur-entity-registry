@@ -47,7 +47,12 @@ export function Comparison({
           </div>
           <DetailList
             items={[
-              { label: "Name", value: source.record.sourceDisplayName },
+              {
+                label: "Name",
+                value:
+                  evaluation.fields.find((f) => f.key === "name")?.source ??
+                  source.record.sourceDisplayName,
+              },
               {
                 label: "Source ID",
                 value: <span className="font-mono">{source.record.sourceRecordId}</span>,
@@ -69,7 +74,7 @@ export function Comparison({
           </div>
           <DetailList
             items={[
-              { label: "Name", value: target.entity.displayName },
+              { label: "Name", value: targetNative?.name ?? target.entity.displayName },
               {
                 label: "Entity ID",
                 value: <span className="font-mono">{target.entity.displayId}</span>,

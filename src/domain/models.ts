@@ -148,6 +148,8 @@ export interface MappingSnapshot {
   effectiveFrom: IsoTimestamp | null;
   effectiveUntil: IsoTimestamp | null;
   revision: number | null;
+  /** Present on new Phase 1.1 decisions; earlier immutable events remain untouched. */
+  evidence?: MatchingEvidence;
 }
 
 /** Append-only. Source and entity labels are captured as they were at the time of the event. */

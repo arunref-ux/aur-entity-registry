@@ -129,7 +129,7 @@ export function EntityPicker({
   );
 }
 
-function ProvisionalForm({
+export function ProvisionalForm({
   source,
   onCancel,
   onRegistered,

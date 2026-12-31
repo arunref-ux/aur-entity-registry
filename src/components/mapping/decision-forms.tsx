@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import type { EntityView, MappingCandidate, SourceRecordView } from "@/contracts/services";
+import type { MatchEvaluation } from "@/domain/matching";
 import { fromLocalInput, toLocalInput } from "@/domain/time";
 import { useCommand, usePermissions } from "@/hooks/use-api";
 import { useSimulation } from "@/hooks/use-simulation";
@@ -22,6 +23,8 @@ interface FormProps {
   onSearch: () => void;
   onDone: () => void;
   onCancel: () => void;
+  evaluation: MatchEvaluation;
+  evidenceAvailable: boolean;
 }
 
 const buttonRow = "flex flex-wrap justify-end gap-2";
@@ -33,6 +36,8 @@ export function SuggestionForm({
   onSearch,
   onDone,
   onCancel,
+  evaluation,
+  evidenceAvailable,
 }: FormProps & { candidate: MappingCandidate }) {
   const { can } = usePermissions();
   const { snapshot } = useSimulation();
@@ -42,13 +47,14 @@ export function SuggestionForm({
   const { mapping, entity } = candidate;
   const weak =
     source.mappingStatus === "CONFLICT" ||
-    ["SIMILAR_NAME", "CONFLICTING"].includes(mapping.matchingEvidence.label);
+    ["SIMILAR_NAME", "CONFLICTING", "NONE"].includes(evaluation.label);
   const revision = { mappingId: mapping.id, expectedRevision: mapping.revision };
   const confirm = useCommand(
     (s, _: void) =>
       s.entityMapping.confirm({
         ...revision,
         reason,
+        reviewedFingerprint: evaluation.fingerprint,
         effectiveFrom: from === initialFrom ? undefined : fromLocalInput(from),
       }),
     { success: "Mapping confirmed", onSuccess: onDone },
@@ -105,7 +111,7 @@ export function SuggestionForm({
         </Button>
         <Button
           type="submit"
-          disabled={busy || !from || (weak && !reason.trim())}
+          disabled={busy || !evidenceAvailable || !from || (weak && !reason.trim())}
           aria-label={`Confirm Mapping to ${entity.entity.displayId}`}
         >
           Confirm Mapping
@@ -122,6 +128,8 @@ export function ManualForm({
   onSearch,
   onDone,
   onCancel,
+  evaluation,
+  evidenceAvailable,
 }: FormProps & { target: EntityView }) {
   const { snapshot } = useSimulation();
   const initialFrom = toLocalInput(snapshot.state.now);
@@ -135,6 +143,7 @@ export function ManualForm({
         sourceRecordId: source.record.id,
         entityId: target.entity.id,
         reason,
+        reviewedFingerprint: evaluation.fingerprint,
         concurrencyToken: source.concurrencyToken,
         replaceVerified: replacing !== null,
         effectiveFrom: from === initialFrom ? undefined : fromLocalInput(from),
@@ -168,7 +177,10 @@ export function ManualForm({
         <Button type="button" variant="outline" onClick={onSearch}>
           Search Other Entity
         </Button>
-        <Button type="submit" disabled={establish.isPending || !reason.trim() || !from}>
+        <Button
+          type="submit"
+          disabled={establish.isPending || !evidenceAvailable || !reason.trim() || !from}
+        >
           {replacing ? "Replace Mapping" : "Establish Mapping"}
         </Button>
       </div>

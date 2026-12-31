@@ -27,6 +27,9 @@ export function MappingHistoryList({ source }: { source: SourceRecordView }) {
                 `Effective ${formatDateTime(mapping.effectiveFrom)} to ${mapping.effectiveUntil ? formatDateTime(mapping.effectiveUntil) : "open"}. `}
               {mapping.changeReason}
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Evidence used: {mapping.matchingEvidence.explanation}
+            </p>
           </li>
         ))}
       </ul>

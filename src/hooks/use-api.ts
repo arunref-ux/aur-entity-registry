@@ -43,8 +43,10 @@ export function useCommand<TInput, TResult>(
     },
     onError: (error) => {
       // Refresh so the screen shows the version that won.
-      if (error instanceof ApiError && error.code === "STALE_REVISION")
+      if (error instanceof ApiError && error.code === "STALE_REVISION") {
+        toast.error(error.message);
         void queryClient.invalidateQueries();
+      }
     },
   });
 }

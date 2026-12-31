@@ -139,13 +139,13 @@ export function selectCandidates<T extends { evaluation: MatchEvaluation }>(
 ): { status: "SUGGESTED" | "CONFLICT"; candidates: T[] } | null {
   const by = (label: EvidenceLabel) => all.filter((c) => c.evaluation.label === label);
   const strong = by("STRONG_IDENTIFIER");
-  const mobileElsewhere = all.filter(
-    (c) =>
-      !strong.includes(c) &&
-      c.evaluation.fields.some((f) => f.key === "mobile" && f.result === "MATCH"),
+  // Contradicted candidates still matter when authoritative identifiers split across targets.
+  const authoritative = all.filter((c) =>
+    c.evaluation.fields.some(
+      (f) => FIELDS.some((key) => key.authoritative && key.key === f.key) && f.result === "MATCH",
+    ),
   );
-  if (strong.length > 0 && mobileElsewhere.length > 0)
-    return { status: "CONFLICT", candidates: [...strong, ...mobileElsewhere] };
+  if (authoritative.length > 1) return { status: "CONFLICT", candidates: authoritative };
   const tier = [strong, by("MULTIPLE_ATTRIBUTES"), by("SIMILAR_NAME")].find((t) => t.length > 0);
   if (!tier) return null;
   return { status: tier.length === 1 ? "SUGGESTED" : "CONFLICT", candidates: tier };

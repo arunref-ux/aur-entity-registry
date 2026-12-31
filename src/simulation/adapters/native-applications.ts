@@ -56,8 +56,41 @@ function sourceProvider(
     const scope = await authorise(access, "source.view", downstream);
     if (records.some((r) => !inScope(scope, r.sourceInstanceId)))
       throw new ApiError("ACCESS_DENIED", "The source instance is outside your permitted scope.");
+    const ctx = downstream.upstream;
+    if (!ctx) throw new ApiError("ACCESS_DENIED", "A valid request context is required.");
+    await runtime.read(ctx, ["sourceRecords", "sourceInstances"], (tx) => {
+      for (const record of records) {
+        const stored = tx.get("sourceRecords", record.id);
+        const instance = tx.get("sourceInstances", record.sourceInstanceId);
+        const supported =
+          provider === "TEAM_MANAGEMENT"
+            ? ["TEAM_MEMBER"]
+            : provider === "BUSINESS_CONTACTS"
+              ? ["CONTACT_PERSON", "BUSINESS_ORGANISATION"]
+              : ["EMPLOYEE"];
+        if (
+          !stored ||
+          !instance ||
+          instance.provider !== provider ||
+          instance.tenantId !== ctx.tenantId ||
+          record.tenantId !== ctx.tenantId ||
+          stored.tenantId !== record.tenantId ||
+          stored.sourceInstanceId !== record.sourceInstanceId ||
+          stored.namespace !== record.namespace ||
+          stored.sourceObjectType !== record.sourceObjectType ||
+          stored.sourceRecordId !== record.sourceRecordId ||
+          record.namespace !== instance.companyOrNamespace ||
+          !supported.includes(record.sourceObjectType)
+        )
+          throw new ApiError(
+            "VALIDATION_FAILED",
+            "The provider does not support this complete source identity (tenant, instance, namespace, object type and record ID).",
+          );
+      }
+    });
   };
-  const keyOf = (r: SourceRecord) => `${r.sourceInstanceId}/${r.sourceRecordId}`;
+  const keyOf = (r: SourceRecord) =>
+    `${r.sourceInstanceId}/${r.sourceObjectType}/${r.sourceRecordId}`;
   return {
     provider,
     readLive: (record: SourceRecord, options: RequestOptions) =>
@@ -115,7 +148,7 @@ export function createTeamManagement(
       const instanceId = await nativeInstance(runtime, ctx, "TEAM_MANAGEMENT");
       return new Map(
         members.map((m) => [
-          `${instanceId}/${m.membershipId}`,
+          `${instanceId}/TEAM_MEMBER/${m.membershipId}`,
           {
             owningApplication: "Aurumi Team Management",
             nativeId: m.membershipId,
@@ -169,7 +202,7 @@ export function createBusinessContacts(
         contacts.map((c) => {
           const organisation = c.organisationCode ? (names.get(c.organisationCode) ?? null) : null;
           return [
-            `${instanceId}/${c.contactCode}`,
+            `${instanceId}/${c.kind === "PERSON" ? "CONTACT_PERSON" : "BUSINESS_ORGANISATION"}/${c.contactCode}`,
             {
               owningApplication: "Aurumi Business Contacts",
               nativeId: c.contactCode,
@@ -217,7 +250,7 @@ export function createEsslConnector(
       async (ctx) =>
         new Map(
           (await load(ctx)).map((e) => [
-            `${e.sourceInstanceId}/${e.employeeCode}`,
+            `${e.sourceInstanceId}/EMPLOYEE/${e.employeeCode}`,
             {
               owningApplication: "eSSL Attendance",
               nativeId: e.employeeCode,

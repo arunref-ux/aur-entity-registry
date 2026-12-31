@@ -2,7 +2,7 @@ import type { AccessControlService, ImplementationReferenceService } from "@/con
 import type { SimulationRuntime } from "../runtime";
 import { authorise } from "./access-control";
 
-export const REFERENCE_VERSION = "Entity Registry v1.0 — Phase 1";
+export const REFERENCE_VERSION = "Entity Registry v1.0 — Phase 1.1";
 
 export function createImplementationReference(
   runtime: SimulationRuntime,

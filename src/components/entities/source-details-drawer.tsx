@@ -50,6 +50,12 @@ export function SourceDetailsDrawer({
                     { label: "Namespace", value: data.view.record.namespace },
                     { label: "Object type", value: data.view.record.sourceObjectType },
                     {
+                      label: "Reference kind",
+                      value: data.view.nativeMasterEntityId
+                        ? "Native Master Reference"
+                        : "External Identity Mapping",
+                    },
+                    {
                       label: "Source status",
                       value: <StatusBadge status={data.view.record.sourceStatus} />,
                     },

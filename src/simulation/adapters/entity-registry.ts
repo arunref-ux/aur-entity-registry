@@ -124,7 +124,8 @@ export function createEntityRegistry(
               (s) =>
                 s.instance.id === ref.sourceInstanceId &&
                 s.record.sourceObjectType === ref.sourceObjectType &&
-                s.record.sourceRecordId === ref.sourceRecordId,
+                s.record.sourceRecordId === ref.sourceRecordId &&
+                s.record.namespace === s.instance.companyOrNamespace,
             )
           );
         });
@@ -147,6 +148,11 @@ export function createEntityRegistry(
           if (!type || type.status !== "ACTIVE")
             throw new ApiError("VALIDATION_FAILED", "Select an active entity type.");
           const source = input.sourceRecordId ? sources.get(input.sourceRecordId) : undefined;
+          if (!source || source.mappingStatus !== "UNMAPPED" || source.nativeMasterEntityId)
+            throw new ApiError(
+              "VALIDATION_FAILED",
+              "Select an unmapped, non-master source record to register a provisional identity.",
+            );
           if (input.sourceRecordId && !source)
             throw new ApiError("NOT_FOUND", "No such source record in this tenant.");
           if (source && !source.compatibleTypes.includes(type.code))
@@ -237,6 +243,7 @@ export function createEntityRegistry(
               .all("sourceRecords")
               .filter(
                 (r) =>
+                  r.tenantId === ctx.tenantId &&
                   r.sourceInstanceId === instance.id &&
                   r.sourceObjectType === input.sourceObjectType &&
                   r.sourceRecordId === sourceRecordId &&
@@ -293,7 +300,8 @@ export function createEntityRegistry(
               .length,
             totalInstances: instances.length,
             counts: countStatuses(views),
-            ...coverage(views),
+            ...coverage(views.filter((v) => v.instance.sourceType === "EXTERNAL_CONNECTOR")),
+            activeRecords: views.filter((v) => v.record.sourceStatus === "ACTIVE").length,
             lastSuccessfulSync: syncs[0] ?? null,
             instances,
             attention: views

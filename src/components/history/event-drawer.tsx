@@ -27,6 +27,12 @@ function Snapshot({ title, value }: { title: string; value: MappingSnapshot | nu
               value: value.effectiveUntil ? formatDateTime(value.effectiveUntil) : "Open",
             },
             { label: "Revision", value: value.revision ?? "Not applicable" },
+            ...(value.evidence
+              ? [
+                  { label: "Evidence used", value: value.evidence.explanation },
+                  { label: "Reviewed values", value: value.evidence.fingerprint },
+                ]
+              : []),
           ]}
         />
       ) : (

@@ -65,7 +65,11 @@ export const listSourceViews = (
     const scope = await authorise(access, permission, downstream);
     return runtime.read(ctx, REGISTRY_STORES, (tx) => {
       const rows = filterSources(projectRegistry(tx, ctx, scope).sources.values(), query);
-      const shown = rows.filter((v) => matches(query.mappingStatus, v.mappingStatus));
+      const shown = rows.filter((v) =>
+        query.mappingStatus === "PENDING"
+          ? v.mappingStatus === "SUGGESTED" || v.mappingStatus === "CONFLICT"
+          : matches(query.mappingStatus, v.mappingStatus),
+      );
       return { ...paginate(shown, query, SOURCE_SORTERS), counts: countStatuses(rows) };
     });
   });

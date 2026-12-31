@@ -1,5 +1,6 @@
 import { IDBFactory } from "fake-indexeddb";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { evaluateMatch, selectCandidates } from "@/domain/matching";
 import { ApiError } from "@/contracts/api";
 import type { Services } from "@/contracts/services";
 import { createSimulatedServices } from "@/simulation";
@@ -489,5 +490,656 @@ describe("storage", () => {
     await first.simulation.switchContext({ tenantId: COASTAL });
     const second = await createSimulatedServices(new LocalStorageDriver("fallback", localStorage));
     expect((await second.simulation.getSnapshot()).state.tenantId).toBe(COASTAL);
+  });
+});
+
+describe("Phase 1.1 regressions", () => {
+  const ownerChange = async (
+    code: string,
+    patch: { hrReference?: string; deviceName?: string },
+  ) => {
+    await driver.mutate(["esslEmployees"], (tx) => {
+      const row = tx
+        .all("esslEmployees")
+        .find(
+          (e) =>
+            e.employeeCode === code && e.sourceInstanceId === "ESSL-001" && e.tenantId === SUNRISE,
+        );
+      if (!row) throw new Error("Missing eSSL fixture");
+      tx.put("esslEmployees", { ...row, ...patch });
+    });
+  };
+  const storedDecisions = () =>
+    driver.read(["mappings", "mappingEvents", "entities"], (tx) => ({
+      mappings: tx.all("mappings"),
+      events: tx.all("mappingEvents"),
+      entities: tx.all("entities"),
+    }));
+
+  it("RT-01 refuses changed HR evidence and writes neither verification nor confirmation event", async () => {
+    const source = await sourceRecord("00872");
+    const mapping = await pendingOf("00872");
+    const reviewed = (await api.entityMapping.compare(source.record.id, mapping.canonicalEntityId))
+      .data;
+    await ownerChange("00872", { hrReference: "TM-289" });
+    const before = await storedDecisions();
+    const error = await failure(
+      api.entityMapping.confirm({
+        mappingId: mapping.id,
+        expectedRevision: mapping.revision,
+        reviewedFingerprint: reviewed.evaluation.fingerprint,
+      }),
+    );
+    expect(error).toMatchObject({ code: "STALE_REVISION", status: 409 });
+    expect(await storedDecisions()).toEqual(before);
+    expect((await sourceRecord("00872")).mappingStatus).toBe("SUGGESTED");
+    expect(
+      (await api.audit.listHistory({ eventType: "MAPPING_CONFIRMED", search: "00872" })).data.total,
+    ).toBe(0);
+    expect(
+      (
+        await failure(
+          api.entityMapping.confirm({ mappingId: mapping.id, expectedRevision: mapping.revision }),
+        )
+      ).code,
+    ).toBe("STALE_REVISION");
+  });
+
+  it("RT-02 a fresh authorised conflicting decision requires justification and records actual evidence", async () => {
+    const source = await sourceRecord("00872");
+    const mapping = await pendingOf("00872");
+    await ownerChange("00872", { hrReference: "TM-289", deviceName: "Changed owner name" });
+    const comparison = (
+      await api.entityMapping.compare(source.record.id, mapping.canonicalEntityId)
+    ).data;
+    expect(comparison.evaluation.label).toBe("CONFLICTING");
+    expect(comparison.evaluation.fields[0]?.source).toBe("Changed owner name");
+    const input = {
+      mappingId: mapping.id,
+      expectedRevision: 1,
+      reviewedFingerprint: comparison.evaluation.fingerprint,
+    };
+    const before = await storedDecisions();
+    expect((await failure(api.entityMapping.confirm({ ...input, reason: " " }))).code).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(await storedDecisions()).toEqual(before);
+    await as("user-reviewer");
+    const result = (
+      await api.entityMapping.confirm({
+        ...input,
+        reason: "Verified with HR that this device belongs to TM-287",
+      })
+    ).data;
+    expect(result.matchingEvidence.fingerprint).toBe(comparison.evaluation.fingerprint);
+    expect(result.changeReason).toContain("Verified with HR");
+    const event = (await api.audit.listHistory({ eventType: "MAPPING_CONFIRMED", search: "00872" }))
+      .data.items[0];
+    expect(event?.newValue?.evidence).toEqual(result.matchingEvidence);
+  });
+
+  it("RT-02 unsupported current evidence needs a nonblank justification", async () => {
+    const source = await sourceRecord("00872");
+    const mapping = await pendingOf("00872");
+    await driver.mutate(["esslEmployees"], (tx) => {
+      const owner = tx
+        .all("esslEmployees")
+        .find(
+          (e) =>
+            e.employeeCode === "00872" &&
+            e.sourceInstanceId === "ESSL-001" &&
+            e.tenantId === SUNRISE,
+        );
+      if (!owner) throw new Error("Missing owner fixture");
+      tx.put("esslEmployees", {
+        ...owner,
+        deviceName: "Unrelated Identity",
+        hrReference: null,
+        mobile: null,
+        department: null,
+      });
+    });
+    const comparison = (
+      await api.entityMapping.compare(source.record.id, mapping.canonicalEntityId)
+    ).data;
+    expect(comparison.evaluation.label).toBe("NONE");
+    const input = {
+      mappingId: mapping.id,
+      expectedRevision: mapping.revision,
+      reviewedFingerprint: comparison.evaluation.fingerprint,
+    };
+    const before = await storedDecisions();
+    expect((await failure(api.entityMapping.confirm({ ...input, reason: " " }))).code).toBe(
+      "VALIDATION_FAILED",
+    );
+    expect(await storedDecisions()).toEqual(before);
+    const verified = (
+      await api.entityMapping.confirm({
+        ...input,
+        reason: "Checked physical identity documents with the owner",
+      })
+    ).data;
+    expect(verified.matchingEvidence.label).toBe("NONE");
+    expect(verified.changeReason).toContain("physical identity documents");
+  });
+
+  it("RT-02 manual decisions also refuse stale reviewed evidence without changing data", async () => {
+    const source = await sourceRecord("00875");
+    const target = await entityByMaster("TM-301");
+    const comparison = (await api.entityMapping.compare(source.record.id, target.id)).data;
+    await ownerChange("00875", { deviceName: "Changed source identity" });
+    const before = await storedDecisions();
+    expect(
+      (
+        await failure(
+          api.entityMapping.establishManual({
+            sourceRecordId: source.record.id,
+            entityId: target.id,
+            reason: "Checked identity",
+            concurrencyToken: source.concurrencyToken,
+            reviewedFingerprint: comparison.evaluation.fingerprint,
+          }),
+        )
+      ).code,
+    ).toBe("STALE_REVISION");
+    expect(await storedDecisions()).toEqual(before);
+  });
+
+  it("RT-03 a unique uncontradicted HR match wins over an unrelated reused mobile", () => {
+    const source = { name: "Anita Rao", attributes: { hrReference: "TM-1", mobile: "9876543210" } };
+    const authoritative = {
+      id: "A",
+      evaluation: evaluateMatch(source, { name: "Anita Rao", attributes: { hrReference: "TM-1" } }),
+    };
+    const mobileOnly = {
+      id: "B",
+      evaluation: evaluateMatch(source, {
+        name: "Someone Else",
+        attributes: { hrReference: "TM-2", mobile: "9876543210" },
+      }),
+    };
+    expect(selectCandidates([authoritative, mobileOnly])).toEqual({
+      status: "SUGGESTED",
+      candidates: [authoritative],
+    });
+  });
+
+  it("RT-04 split GSTIN/contact-code evidence retains both contradicted authoritative candidates", () => {
+    const source = { name: "Company", attributes: { gstin: "G1", contactCode: "C1" } };
+    const all = [
+      {
+        id: "A",
+        evaluation: evaluateMatch(source, {
+          name: "A",
+          attributes: { gstin: "G1", contactCode: "C2" },
+        }),
+      },
+      {
+        id: "B",
+        evaluation: evaluateMatch(source, {
+          name: "B",
+          attributes: { gstin: "G2", contactCode: "C1" },
+        }),
+      },
+      {
+        id: "unrelated",
+        evaluation: evaluateMatch(source, {
+          name: "Other",
+          attributes: { gstin: "G3", contactCode: "C3" },
+        }),
+      },
+    ];
+    expect(selectCandidates(all)).toEqual({ status: "CONFLICT", candidates: all.slice(0, 2) });
+  });
+
+  it("RT-05 provider lookups validate immutable key, tenant, instance, namespace and object type", async () => {
+    const record = (await sourceRecord("00872")).record;
+    const otherInstance = (await api.connectorRegistry.listSourceInstances()).data.find(
+      (i) => i.id === "ESSL-002",
+    );
+    if (!otherInstance) throw new Error("Missing second eSSL instance");
+    const sameCodeOtherInstance = {
+      ...record,
+      id: "duplicate-other-instance",
+      sourceInstanceId: otherInstance.id,
+      namespace: otherInstance.companyOrNamespace,
+    };
+    await driver.mutate(["sourceRecords", "esslEmployees"], (tx) => {
+      tx.add("sourceRecords", sameCodeOtherInstance);
+      const employee = tx
+        .all("esslEmployees")
+        .find(
+          (e) =>
+            e.employeeCode === "00872" &&
+            e.sourceInstanceId === "ESSL-001" &&
+            e.tenantId === SUNRISE,
+        );
+      if (!employee) throw new Error("Missing owner fixture");
+      tx.add("esslEmployees", {
+        ...employee,
+        id: "duplicate-owner",
+        sourceInstanceId: "ESSL-002",
+        deviceName: "Different instance owner",
+      });
+    });
+    const options = {};
+    expect((await api.essl.readLive(record, options)).data.nativeId).toBe("00872");
+    expect((await api.essl.readLive(sameCodeOtherInstance, options)).data.name).not.toBe(
+      (await api.essl.readLive(record, options)).data.name,
+    );
+    for (const patch of [
+      { tenantId: COASTAL },
+      { sourceInstanceId: "ESSL-002" },
+      { namespace: "OTHER" },
+      { sourceObjectType: "OTHER" },
+      { sourceRecordId: "872" },
+    ]) {
+      expect((await failure(api.essl.readLive({ ...record, ...patch }, options))).code).toBe(
+        "VALIDATION_FAILED",
+      );
+      expect((await failure(api.essl.readLiveMany([{ ...record, ...patch }], options))).code).toBe(
+        "VALIDATION_FAILED",
+      );
+    }
+    await driver.mutate(["sourceRecords"], (tx) => {
+      tx.add("sourceRecords", { ...record, id: "other-namespace", namespace: "OTHER" });
+      tx.add("sourceRecords", { ...record, id: "other-object", sourceObjectType: "OTHER" });
+    });
+    expect(
+      (
+        await failure(
+          api.essl.readLive({ ...record, id: "other-namespace", namespace: "OTHER" }, options),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(
+      (
+        await failure(
+          api.essl.readLiveMany(
+            [{ ...record, id: "other-object", sourceObjectType: "OTHER" }],
+            options,
+          ),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(
+      (
+        await failure(
+          api.entityRegistry.resolve({
+            sourceInstanceId: "ESSL-001",
+            sourceObjectType: "EMPLOYEE",
+            sourceRecordIds: ["00872"],
+          }),
+        )
+      ).message,
+    ).toContain("several namespaces");
+    const scoped = (
+      await api.entityRegistry.resolve({
+        sourceInstanceId: "ESSL-001",
+        sourceObjectType: "EMPLOYEE",
+        namespace: record.namespace,
+        sourceRecordIds: ["00872"],
+      })
+    ).data;
+    expect(scoped.results[0]?.mappingStatus).toBe("SUGGESTED");
+  });
+
+  it("RT-06 missing live owner records never borrow evidence from another source", async () => {
+    const source = await sourceRecord("00872");
+    await driver.mutate(["esslEmployees"], (tx) => {
+      const original = tx
+        .all("esslEmployees")
+        .find(
+          (e) =>
+            e.sourceInstanceId === "ESSL-001" &&
+            e.employeeCode === "00872" &&
+            e.tenantId === SUNRISE,
+        );
+      if (!original) throw new Error("Missing owner fixture");
+      const rows = [
+        ...tx.all("esslEmployees").filter((e) => e.id !== original.id),
+        {
+          ...original,
+          id: "same-code-other-instance",
+          sourceInstanceId: "ESSL-002",
+          deviceName: "Unrelated owner",
+        },
+      ];
+      tx.clear("esslEmployees");
+      for (const row of rows) tx.add("esslEmployees", row);
+    });
+    const before = await storedDecisions();
+    expect((await failure(api.connectorRegistry.getSourceRecord(source.record.id))).code).toBe(
+      "NOT_FOUND",
+    );
+    const mapping = source.pending[0]?.mapping;
+    if (!mapping) throw new Error("Missing suggestion");
+    expect(
+      (await failure(api.entityMapping.confirm({ mappingId: mapping.id, expectedRevision: 1 })))
+        .code,
+    ).toBe("NOT_FOUND");
+    expect((await api.essl.readLiveMany([source.record], {})).data.size).toBe(0);
+    expect(await storedDecisions()).toEqual(before);
+  });
+
+  it("RT-07 batch resolution preserves original leading-zero and distinct outcomes", async () => {
+    const result = (
+      await api.entityRegistry.resolve({
+        sourceInstanceId: "ESSL-001",
+        sourceObjectType: "EMPLOYEE",
+        sourceRecordIds: ["00872", "00873", "00874", "00875", "872"],
+      })
+    ).data.results;
+    expect(
+      result.map((r) => [r.sourceRecordId, r.mappingStatus, r.resolutionStatus, r.entityId]),
+    ).toEqual([
+      ["00872", "SUGGESTED", "UNRESOLVED", null],
+      ["00873", "VERIFIED", "RESOLVED", "ENT-002"],
+      ["00874", "CONFLICT", "UNRESOLVED", null],
+      ["00875", "UNMAPPED", "UNRESOLVED", null],
+      ["872", null, "NOT_FOUND", null],
+    ]);
+  });
+
+  it("RT-08 refuses reassignment of the actual TM-287 master even when comparing with TM-289", async () => {
+    const source = await sourceRecord("TM-287", "TEAM-001");
+    const target = await entityByMaster("TM-289");
+    const before = await storedDecisions();
+    const error = await failure(
+      api.entityMapping.establishManual({
+        sourceRecordId: source.record.id,
+        entityId: target.id,
+        reason: "Attempt reassignment",
+        concurrencyToken: source.concurrencyToken,
+        replaceVerified: true,
+      }),
+    );
+    expect(error).toMatchObject({ code: "VALIDATION_FAILED" });
+    expect(error.message).toContain("Native Master Reference");
+    expect(await storedDecisions()).toEqual(before);
+    expect((await sourceRecord("TM-287", "TEAM-001")).linked?.entity.masterReference).toBe(
+      "TM-287",
+    );
+  });
+
+  it("RT-09 refuses deactivation and does not generate master replacement suggestions", async () => {
+    const source = await sourceRecord("TM-287", "TEAM-001");
+    const mapping = source.linked?.mapping;
+    if (!mapping) throw new Error("Missing master mapping");
+    const before = await storedDecisions();
+    expect(
+      (
+        await failure(
+          api.entityMapping.deactivate({
+            mappingId: mapping.id,
+            expectedRevision: mapping.revision,
+            reason: "Try ending master",
+            effectiveUntil: "2026-12-30T10:00:00+05:30",
+          }),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(await storedDecisions()).toEqual(before);
+    await api.entityMapping.refreshSuggestions();
+    expect((await sourceRecord("TM-287", "TEAM-001")).pending).toHaveLength(0);
+    // Association detection does not depend on the verified mapping or selected target.
+    await driver.mutate(["mappings"], (tx) =>
+      tx.put("mappings", {
+        ...mapping,
+        mappingStatus: "SUGGESTED",
+        verifiedAt: null,
+        effectiveFrom: null,
+      }),
+    );
+    const pendingBefore = await storedDecisions();
+    expect(
+      (
+        await failure(
+          api.entityMapping.reject({
+            mappingId: mapping.id,
+            expectedRevision: mapping.revision,
+            reason: "Try reject owner",
+          }),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(
+      (
+        await failure(
+          api.entityMapping.confirm({ mappingId: mapping.id, expectedRevision: mapping.revision }),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(await storedDecisions()).toEqual(pendingBefore);
+  });
+
+  it("RT-10 external correction and effective-dated historical resolution remain intact", async () => {
+    const source = await sourceRecord("00873");
+    const target = await entityByMaster("TM-289");
+    const comparison = (await api.entityMapping.compare(source.record.id, target.id)).data;
+    await api.entityMapping.establishManual({
+      sourceRecordId: source.record.id,
+      entityId: target.id,
+      reason: "Authorised device reassignment",
+      concurrencyToken: source.concurrencyToken,
+      replaceVerified: true,
+      reviewedFingerprint: comparison.evaluation.fingerprint,
+    });
+    expect((await resolve("00873"))?.entityId).toBe("ENT-003");
+    expect((await resolve("00873", "2026-06-01T10:00:00+05:30"))?.entityId).toBe("ENT-002");
+  });
+
+  it("RT-11 external coverage excludes native, inactive, incompatible and expired records and respects scope", async () => {
+    const views = (await api.entityMapping.listMappings({ pageSize: 100 })).data.items;
+    const eligible = views.filter(
+      (v) =>
+        v.instance.sourceType === "EXTERNAL_CONNECTOR" &&
+        v.record.sourceStatus === "ACTIVE" &&
+        v.compatibleTypes.length > 0,
+    );
+    const summary = (await api.entityRegistry.getDashboardSummary()).data;
+    expect(summary.eligibleActive).toBe(eligible.length);
+    expect(summary.verifiedActive).toBe(
+      eligible.filter((v) => v.mappingStatus === "VERIFIED").length,
+    );
+    const verified = await sourceRecord("00873");
+    await driver.mutate(["sourceRecords", "mappings"], (tx) => {
+      tx.add("sourceRecords", {
+        ...verified.record,
+        id: "inactive-external",
+        sourceRecordId: "INACTIVE",
+        sourceStatus: "INACTIVE",
+      });
+      tx.add("sourceRecords", {
+        ...verified.record,
+        id: "incompatible-external",
+        sourceRecordId: "INCOMPATIBLE",
+        sourceObjectType: "UNKNOWN",
+      });
+      const mapping = verified.linked?.mapping;
+      if (!mapping) throw new Error("Missing verified fixture");
+      tx.put("mappings", { ...mapping, effectiveUntil: "2026-12-01T00:00:00+05:30" });
+    });
+    const after = (await api.entityRegistry.getDashboardSummary()).data;
+    expect(after.eligibleActive).toBe(summary.eligibleActive);
+    expect(after.verifiedActive).toBe(summary.verifiedActive - 1);
+    await as("user-cia");
+    const scoped = (await api.entityRegistry.getDashboardSummary()).data;
+    expect(scoped.eligibleActive).toBe(4);
+    expect(scoped.instances.map((i) => i.instance.id).sort()).toEqual(["ESSL-001", "TEAM-001"]);
+    await as("user-admin");
+    await driver.mutate(["sourceRecords"], (tx) => {
+      const natives = tx.all("sourceRecords").filter((r) => r.sourceInstanceId === "TEAM-001");
+      tx.clear("sourceRecords");
+      for (const native of natives) tx.add("sourceRecords", native);
+    });
+    expect((await api.entityRegistry.getDashboardSummary()).data).toMatchObject({
+      eligibleActive: 0,
+      verifiedActive: 0,
+      coveragePercent: null,
+    });
+  });
+
+  it("RT-12 pending review destination includes both suggested and conflicting records and updates", async () => {
+    const before = (
+      await api.entityMapping.listMappings({ mappingStatus: "PENDING", pageSize: 100 })
+    ).data;
+    expect(new Set(before.items.map((s) => s.mappingStatus))).toEqual(
+      new Set(["SUGGESTED", "CONFLICT"]),
+    );
+    expect(before.total).toBe(before.counts.SUGGESTED + before.counts.CONFLICT);
+    await confirm872();
+    const after = (
+      await api.entityMapping.listMappings({ mappingStatus: "PENDING", pageSize: 100 })
+    ).data;
+    expect(after.total).toBe(before.total - 1);
+    expect(after.total).toBe(after.counts.SUGGESTED + after.counts.CONFLICT);
+    for (const source of after.items) {
+      for (const candidate of source.pending) {
+        const latest = (await api.entityMapping.getMapping(candidate.mapping.id)).data;
+        await api.entityMapping.reject({
+          mappingId: latest.id,
+          expectedRevision: latest.revision,
+          reason: "Reviewed and rejected pending identity",
+        });
+      }
+    }
+    const empty = (await api.entityMapping.listMappings({ mappingStatus: "PENDING" })).data;
+    expect(empty.total).toBe(0);
+    expect(empty.counts.SUGGESTED + empty.counts.CONFLICT).toBe(0);
+  });
+
+  it("RT-13 entity-context linking uses permitted compatible sources and requires an explicit decision", async () => {
+    const target = await entityByMaster("TM-287");
+    const source = await sourceRecord("00875");
+    const sources = (
+      await api.entityMapping.listMappings({ entityType: "TEAM_MEMBER", pageSize: 100 })
+    ).data.items;
+    expect(sources.every((s) => s.compatibleTypes.includes("TEAM_MEMBER"))).toBe(true);
+    const before = await storedDecisions();
+    expect(
+      (await api.entityMapping.compare(source.record.id, target.id)).data.target.entity.id,
+    ).toBe(target.id);
+    expect(await storedDecisions()).toEqual(before);
+    const links = (await api.entityRegistry.getEntityMappings(target.id)).data;
+    expect(links.suggested.some((s) => s.source.record.sourceRecordId === "00872")).toBe(true);
+  });
+
+  it("RT-14 direct provisional registration preserves all native owners and requires an unmapped origin", async () => {
+    const source = await sourceRecord("00875");
+    const ownerBefore = await driver.read(["teamMembers", "businessContacts", "users"], (tx) => [
+      tx.all("teamMembers"),
+      tx.all("businessContacts"),
+      tx.all("users"),
+    ]);
+    const provisional = (
+      await api.entityRegistry.registerProvisional({
+        sourceRecordId: source.record.id,
+        entityTypeCode: "TEAM_MEMBER",
+        displayName: "David",
+        reason: "Agency worker identity",
+      })
+    ).data;
+    expect(provisional.entity).toMatchObject({
+      status: "PROVISIONAL",
+      verificationStatus: "UNVERIFIED",
+      masterSourceReference: null,
+      originatingSource: "ESSL-001",
+    });
+    expect(
+      await driver.read(["teamMembers", "businessContacts", "users"], (tx) => [
+        tx.all("teamMembers"),
+        tx.all("businessContacts"),
+        tx.all("users"),
+      ]),
+    ).toEqual(ownerBefore);
+    expect((await sourceRecord("00875")).mappingStatus).toBe("UNMAPPED");
+    expect(
+      (
+        await api.audit.listHistory({
+          eventType: "ENTITY_REGISTERED",
+          entityId: provisional.entity.id,
+        })
+      ).data.items[0],
+    ).toMatchObject({ reason: "Agency worker identity", sourceRecordKey: source.record.id });
+    const before = await storedDecisions();
+    expect(
+      (
+        await failure(
+          api.entityRegistry.registerProvisional({
+            entityTypeCode: "TEAM_MEMBER",
+            displayName: "Standalone",
+            reason: "No source",
+          }),
+        )
+      ).code,
+    ).toBe("VALIDATION_FAILED");
+    expect(
+      (
+        await failure(
+          api.entityRegistry.registerProvisional({
+            sourceRecordId: source.record.id,
+            entityTypeCode: "TEAM_MEMBER",
+            displayName: "David",
+            reason: "Duplicate",
+          }),
+        )
+      ).code,
+    ).toBe("DUPLICATE_MAPPING");
+    expect(await storedDecisions()).toEqual(before);
+  });
+
+  it("RT-15 viewers and expired delegated users cannot use new decision paths", async () => {
+    const source = await sourceRecord("00875");
+    const target = await entityByMaster("TM-287");
+    const before = await storedDecisions();
+    for (const user of ["user-viewer", "user-cia-expired"]) {
+      await as(user);
+      expect(
+        (
+          await failure(
+            api.entityMapping.searchTargets({ sourceRecordId: source.record.id, search: "" }),
+          )
+        ).code,
+      ).toBe("ACCESS_DENIED");
+      expect(
+        (
+          await failure(
+            api.entityMapping.establishManual({
+              sourceRecordId: source.record.id,
+              entityId: target.id,
+              reason: "Try link",
+              concurrencyToken: source.concurrencyToken,
+            }),
+          )
+        ).code,
+      ).toBe("ACCESS_DENIED");
+      expect(
+        (
+          await failure(
+            api.entityRegistry.registerProvisional({
+              sourceRecordId: source.record.id,
+              entityTypeCode: "TEAM_MEMBER",
+              displayName: "David",
+              reason: "Try register",
+            }),
+          )
+        ).code,
+      ).toBe("ACCESS_DENIED");
+    }
+    expect(await storedDecisions()).toEqual(before);
+  });
+
+  it("RT-16 reload persistence and protected Phase 1.1 Markdown remain functional", async () => {
+    await confirm872();
+    driver.close();
+    await open();
+    expect((await resolve("00872"))?.entityId).toBe("ENT-001");
+    await as("user-developer");
+    const markdown = (await api.implementationReference.getReference()).data.markdown;
+    expect(markdown).toContain("Phase 1.1");
+    expect(markdown).toContain("TM-287");
+    await as("user-viewer");
+    expect((await failure(api.implementationReference.getReference())).code).toBe("ACCESS_DENIED");
   });
 });

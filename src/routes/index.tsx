@@ -71,7 +71,24 @@ function Summary({ data }: { data: DashboardSummary }) {
   return (
     <div className="space-y-4">
       <Panel>
-        <ul className="grid grid-cols-2 divide-border md:grid-cols-4 xl:grid-cols-7 xl:divide-x">
+        <ul className="grid grid-cols-2 divide-border md:grid-cols-4 xl:divide-x">
+          <li>
+            <Link
+              to="/source-records"
+              search={{ sourceStatus: "ACTIVE", sourceType: "EXTERNAL_CONNECTOR" }}
+              className={linkStyle}
+            >
+              <Metric
+                label="External Mapping Coverage"
+                value={percent(data.coveragePercent)}
+                note={
+                  data.eligibleActive === 0
+                    ? "No eligible active external records"
+                    : `${data.verifiedActive} of ${data.eligibleActive} eligible active external records`
+                }
+              />
+            </Link>
+          </li>
           <li>
             <Link to="/entities" className={linkStyle}>
               <Metric label="Canonical entities" value={data.totalEntities} />
@@ -114,9 +131,9 @@ function Summary({ data }: { data: DashboardSummary }) {
               className={linkStyle}
             >
               <Metric
-                label="Mapping coverage"
-                value={percent(data.coveragePercent)}
-                note={`${data.verifiedActive} of ${data.eligibleActive} active records`}
+                label="Overall registered records"
+                value={data.counts.ALL}
+                note={`${data.activeRecords} active records`}
               />
             </Link>
           </li>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -8,15 +9,17 @@ import { useApi, usePermissions } from "@/hooks/use-api";
 import { cn } from "@/lib/utils";
 import { Comparison } from "./comparison";
 import { ManualForm, ReadOnlyFooter, SuggestionForm, VerifiedForm } from "./decision-forms";
-import { EntityPicker } from "./entity-picker";
+import { EntityPicker, ProvisionalForm } from "./entity-picker";
 import { MappingHistoryList } from "./mapping-history-list";
 
 export function ReviewDrawer({
   sourceRecordId,
   onClose,
+  proposedEntityId,
 }: {
   sourceRecordId: string;
   onClose: () => void;
+  proposedEntityId?: string | undefined;
 }) {
   const query = useApi(["source-record", sourceRecordId], (s) =>
     s.connectorRegistry.getSourceRecord(sourceRecordId),
@@ -45,7 +48,7 @@ export function ReviewDrawer({
           {query.error ? (
             <ErrorState error={query.error} onRetry={() => void query.refetch()} />
           ) : view ? (
-            <ReviewBody source={view} onClose={onClose} />
+            <ReviewBody source={view} onClose={onClose} proposedEntityId={proposedEntityId} />
           ) : (
             <LoadingState />
           )}
@@ -55,13 +58,52 @@ export function ReviewDrawer({
   );
 }
 
-function ReviewBody({ source, onClose }: { source: SourceRecordView; onClose: () => void }) {
+function ReviewBody({
+  source,
+  onClose,
+  proposedEntityId,
+}: {
+  source: SourceRecordView;
+  onClose: () => void;
+  proposedEntityId?: string | undefined;
+}) {
   const { can } = usePermissions();
   const suggestedId =
     source.linked?.entity.entity.id ?? source.pending[0]?.entity.entity.id ?? null;
-  const [chosen, setChosen] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<string | null>(proposedEntityId ?? null);
   const [searching, setSearching] = useState(false);
+  const [registering, setRegistering] = useState(false);
   const selectedId = chosen ?? suggestedId;
+
+  if (source.nativeMasterEntityId)
+    return (
+      <div className="space-y-5">
+        <p className="rounded-md border border-border bg-card p-4 text-sm">
+          Native Master Reference. This record is owned by its native application. Its authoritative
+          association cannot be changed through external identity mapping.
+        </p>
+        <Link
+          to="/entities/$entityId"
+          params={{ entityId: source.nativeMasterEntityId }}
+          className="text-sm text-primary hover:underline"
+        >
+          View authoritative identity for {source.record.sourceRecordId}
+        </Link>
+        <MappingHistoryList source={source} />
+        <ReadOnlyFooter onCancel={onClose} />
+      </div>
+    );
+  if (registering)
+    return (
+      <ProvisionalForm
+        source={source}
+        onCancel={() => setRegistering(false)}
+        onRegistered={(id) => {
+          setChosen(id);
+          setRegistering(false);
+        }}
+      />
+    );
 
   if (searching)
     return (
@@ -86,11 +128,16 @@ function ReviewBody({ source, onClose }: { source: SourceRecordView; onClose: ()
         </div>
         <MappingHistoryList source={source} />
         {can("mapping.manual") ? (
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button variant="ghost" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={() => setSearching(true)}>Search Entities</Button>
+            <Button onClick={() => setSearching(true)}>Search Existing Entities</Button>
+            {can("entity.register") && (
+              <Button variant="outline" onClick={() => setRegistering(true)}>
+                Register Provisional Entity
+              </Button>
+            )}
           </div>
         ) : (
           <ReadOnlyFooter onCancel={onClose} />
@@ -122,12 +169,17 @@ function SelectedTarget({
   onSearch: () => void;
   onClose: () => void;
 }) {
+  const { can } = usePermissions();
   const comparison = useApi(["compare", source.record.id, entityId], (s) =>
     s.entityMapping.compare(source.record.id, entityId),
   );
   const candidate = source.pending.find((p) => p.entity.entity.id === entityId);
   const linked = source.linked?.entity.entity.id === entityId ? source.linked : null;
   const form = { source, onSearch, onDone: onClose, onCancel: onClose };
+  const evidenceAvailable =
+    comparison.data?.sourceFreshness.mode === "LIVE" &&
+    (!comparison.data.target.entity.masterSourceReference ||
+      (comparison.data.targetNative !== null && comparison.data.targetNotice === null));
   return (
     <div className="space-y-5">
       {source.pending.length > 1 && (
@@ -164,12 +216,37 @@ function SelectedTarget({
             data={comparison.data}
             storedEvidence={candidate?.mapping.matchingEvidence ?? null}
           />
+          {!evidenceAvailable && (
+            <p role="status" className="text-sm text-warning">
+              Current owner evidence is unavailable. Verification is blocked until both records can
+              be read.
+            </p>
+          )}
           {candidate ? (
-            <SuggestionForm {...form} candidate={candidate} />
+            <SuggestionForm
+              key={comparison.data.evaluation.fingerprint}
+              {...form}
+              candidate={candidate}
+              evaluation={comparison.data.evaluation}
+              evidenceAvailable={evidenceAvailable}
+            />
           ) : linked ? (
-            <VerifiedForm {...form} linked={linked} />
+            <VerifiedForm
+              {...form}
+              linked={linked}
+              evaluation={comparison.data.evaluation}
+              evidenceAvailable={evidenceAvailable}
+            />
+          ) : can("mapping.manual") && (!source.linked || can("mapping.correct")) ? (
+            <ManualForm
+              key={comparison.data.evaluation.fingerprint}
+              {...form}
+              target={comparison.data.target}
+              evaluation={comparison.data.evaluation}
+              evidenceAvailable={evidenceAvailable}
+            />
           ) : (
-            <ManualForm {...form} target={comparison.data.target} />
+            <ReadOnlyFooter onCancel={onClose} />
           )}
         </>
       )}

@@ -48,6 +48,8 @@ export interface SourceRecordView {
   compatibleTypes: EntityTypeCode[];
   lastReviewedAt: IsoTimestamp | null;
   concurrencyToken: string;
+  /** Actual native owner association, independent of the selected comparison target. */
+  nativeMasterEntityId: string | null;
 }
 
 export interface SourceRecordQuery extends ListQuery {
@@ -58,6 +60,7 @@ export interface SourceRecordQuery extends ListQuery {
   mappingStatus?: Opt;
   sourceStatus?: Opt;
   connection?: Opt;
+  sourceType?: Opt;
 }
 
 export type StatusCounts = Record<"ALL" | OperationalStatus, number>;
@@ -93,6 +96,7 @@ export interface HistoryPage extends Page<MappingEvent> {
 
 export interface DashboardSummary {
   totalEntities: number;
+  activeRecords: number;
   connectedInstances: number;
   totalInstances: number;
   counts: StatusCounts;
@@ -149,6 +153,7 @@ export interface ConfirmMappingInput {
   expectedRevision: number;
   effectiveFrom?: IsoTimestamp | undefined;
   reason?: string | undefined;
+  reviewedFingerprint?: string | undefined;
 }
 export interface RejectMappingInput {
   mappingId: string;
@@ -160,6 +165,7 @@ export interface ManualMappingInput {
   entityId: string;
   reason: string;
   concurrencyToken: string;
+  reviewedFingerprint?: string | undefined;
   effectiveFrom?: IsoTimestamp | undefined;
   /** Must be true to replace an effective verified mapping. */
   replaceVerified?: boolean | undefined;

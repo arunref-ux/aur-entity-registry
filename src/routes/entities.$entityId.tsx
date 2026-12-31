@@ -2,9 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { DetailList, PageHeader, Panel, RequirePermission } from "@/components/common/page";
 import { EmptyState, ErrorState, LoadingState } from "@/components/common/states";
 import { EVENT_LABELS, METHOD_LABELS, StatusBadge } from "@/components/common/status-badge";
+import { Button } from "@/components/ui/button";
 import type { EntityMappingsView, EntityView } from "@/contracts/services";
 import { formatDateTime } from "@/domain/time";
-import { useApi } from "@/hooks/use-api";
+import { useApi, usePermissions } from "@/hooks/use-api";
 import { pageHead } from "@/lib/search-params";
 
 export const Route = createFileRoute("/entities/$entityId")({
@@ -30,6 +31,7 @@ function EntityPage() {
 }
 
 function EntityDetails({ view }: { view: EntityView }) {
+  const { can } = usePermissions();
   const { entity, entityType } = view;
   const mappings = useApi(["entity-mappings", entity.id], (s) =>
     s.entityRegistry.getEntityMappings(entity.id),
@@ -46,6 +48,14 @@ function EntityDetails({ view }: { view: EntityView }) {
           <>
             <StatusBadge status={entity.status} />
             <StatusBadge status={entity.verificationStatus} />
+            {can("mapping.manual") &&
+              (entity.status === "ACTIVE" || entity.status === "PROVISIONAL") && (
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/mapping" search={{ target: entity.id, entityType: entityType.code }}>
+                    Link Source Record
+                  </Link>
+                </Button>
+              )}
           </>
         }
       />
@@ -120,6 +130,7 @@ function SourceLinks({
   pick: "verified" | "suggested";
   empty: string;
 }) {
+  const { can } = usePermissions();
   if (query.error) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   if (!query.data) return <LoadingState />;
   const rows = query.data[pick];
@@ -138,11 +149,21 @@ function SourceLinks({
               <span className="block font-medium">{source.record.sourceDisplayName}</span>
               <span className="block text-xs text-muted-foreground">
                 {source.instance.instanceName} · {METHOD_LABELS[mapping.matchingMethod]}
+                {source.nativeMasterEntityId
+                  ? " · Native Master Reference"
+                  : " · External Identity Mapping"}
                 {mapping.effectiveFrom && ` · from ${formatDateTime(mapping.effectiveFrom)}`}
                 {mapping.effectiveUntil && ` until ${formatDateTime(mapping.effectiveUntil)}`}
               </span>
             </span>
             <StatusBadge status={mapping.mappingStatus} />
+            <span className="text-xs text-primary">
+              {source.nativeMasterEntityId
+                ? "View Native Reference"
+                : pick === "suggested" && can("mapping.review")
+                  ? "Review Mapping"
+                  : "View Mapping"}
+            </span>
           </Link>
         </li>
       ))}

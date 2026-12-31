@@ -113,6 +113,19 @@ function EntitiesPage() {
         description="Canonical identities. Business details stay in the owning applications."
       />
       <Panel className="mb-3 p-3">
+        <p className="text-sm text-muted-foreground">
+          Entities are registered from connected applications and connectors. To register a new
+          identity, select an unmapped source record in Entity Mapping.
+        </p>
+        <Link
+          to="/mapping"
+          search={{ mappingStatus: "UNMAPPED" }}
+          className="text-sm text-primary hover:underline"
+        >
+          Open unmapped source records
+        </Link>
+      </Panel>
+      <Panel className="mb-3 p-3">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <SearchField
             value={search.q}
