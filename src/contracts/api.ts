@@ -55,6 +55,11 @@ export interface CallContext {
   readonly now: string;
   readonly epoch: number;
   readonly correlationId: string;
+  /** Issued only for controlled, read-only synthetic business execution. */
+  readonly demonstration?: {
+    readonly condition: import("@/domain/financial").PlaygroundCondition;
+    readonly organisationIds: readonly string[] | null;
+  };
 }
 
 export interface RequestOptions {

@@ -1,3 +1,4 @@
+import { appendFinancialDemo } from "../seed/financial";
 import type { Dataset, StoreName } from "./schema";
 import { STORE_NAMES } from "./schema";
 import type { StorageDriver, WriteTx } from "./transaction";
@@ -16,6 +17,12 @@ export const MIGRATIONS: Migration[] = [
     description:
       "Phase 1.1 evidence snapshots on new decisions; preserve existing records and append-only history.",
     migrate: () => {},
+  },
+  {
+    to: 3,
+    description:
+      "Phase 2A additive Tally, native financial demonstration and controlled business personas; preserve existing decisions.",
+    migrate: appendFinancialDemo,
   },
 ];
 

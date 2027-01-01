@@ -1,3 +1,11 @@
+import type {
+  AccountAssignment,
+  ContactRelationship,
+  Deal,
+  Interaction,
+  Invoice,
+  TallyLedger,
+} from "@/domain/financial";
 import type { SimulatedUser } from "@/domain/access";
 import type {
   BusinessContact,
@@ -21,6 +29,12 @@ export interface StorageMeta {
 
 /** One collection per owning application. Adapters touch only the collections they own. */
 export interface StoreRecords {
+  tallyLedgers: TallyLedger;
+  invoices: Invoice;
+  deals: Deal;
+  interactions: Interaction;
+  contactRelationships: ContactRelationship;
+  accountAssignments: AccountAssignment;
   meta: StorageMeta;
   simulation: SimulationState;
   tenants: Tenant;
@@ -42,6 +56,12 @@ export interface StoreRecords {
 export type StoreName = keyof StoreRecords;
 
 export const STORE_NAMES: StoreName[] = [
+  "tallyLedgers",
+  "invoices",
+  "deals",
+  "interactions",
+  "contactRelationships",
+  "accountAssignments",
   "meta",
   "simulation",
   "tenants",

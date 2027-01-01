@@ -107,6 +107,23 @@ async function review(code: string) {
 const target = () => screen.getByRole("region", { name: "Target Entity" });
 
 describe("D04 route and drawer context", () => {
+  it("AC2A-01 closing contextual conflict review clears its origin before ordinary unmapped navigation", async () => {
+    const router = await review("ENT-004");
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getAllByRole("button", { name: /^Close$/ })[0]!,
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(router.state.location.search["origin"]).toBe("");
+    await act(async () => {
+      await router.navigate({ to: "/mapping", search: (prev) => ({ ...prev, q: "00875" }) });
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Map 00875 David" }));
+    await screen.findByRole("button", { name: "Search Existing Entities" }, { timeout: 5000 });
+    expect(
+      screen.queryByText(/The originating candidate is no longer available/),
+    ).not.toBeInTheDocument();
+    expect(router.state.location.search["origin"]).toBe("");
+  });
   it.each(["ENT-004", "ENT-003"])(
     "A/B: review from %s selects the clicked canonical identity",
     async (code) => {
@@ -211,5 +228,91 @@ describe("D04 route and drawer context", () => {
     await screen.findByRole("alert");
     expect(screen.queryByRole("region", { name: "Target Entity" })).not.toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("Playground result isolation", () => {
+  it("clears completed financial results when the business persona or tenant changes", async () => {
+    await api.simulation.switchContext({ userId: "user-developer" });
+    const router = await open("/integration-playground");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run Intelligence" }));
+    await screen.findByRole("table", { name: "Financial intelligence results" });
+    await act(async () => {
+      await router.navigate({ to: "/integration-playground", search: { persona: "ACCOUNTANT" } });
+    });
+    expect(
+      screen.queryByRole("table", { name: "Financial intelligence results" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run Intelligence" }));
+    await screen.findByRole("table", { name: "Financial intelligence results" });
+    expect(screen.queryByText("₹45,00,000")).not.toBeInTheDocument();
+    await act(async () => {
+      await router.navigate({
+        to: "/integration-playground",
+        search: { tenant: "tenant-coastal", company: "COASTAL-BOOK" },
+      });
+    });
+    expect(
+      screen.queryByRole("table", { name: "Financial intelligence results" }),
+    ).not.toBeInTheDocument();
+  });
+  it("discards a response started before Clear Results or a scenario change", async () => {
+    await api.simulation.switchContext({ userId: "user-developer" });
+    const data = await api.intelligence.run({
+      tenantId: "tenant-sunrise",
+      persona: "BUSINESS_OWNER",
+      companyId: "SUNRISE-BOOK",
+      questionId: "FI-05",
+      asOf: "2026-12-30T10:00:00+05:30",
+      mode: "ENRICHED",
+      condition: "NORMAL",
+    });
+    let finish!: (value: typeof data) => void;
+    vi.spyOn(api.intelligence, "run").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const router = await open("/integration-playground");
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run Intelligence" }));
+    await screen.findByRole("button", { name: "Running Intelligence…" });
+    fireEvent.click(screen.getByRole("button", { name: "Clear Results" }));
+    await act(async () => {
+      finish(data);
+    });
+    expect(
+      screen.queryByRole("table", { name: "Financial intelligence results" }),
+    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run Intelligence" }));
+    await screen.findByRole("button", { name: "Running Intelligence…" });
+    await act(async () => {
+      await router.navigate({
+        to: "/integration-playground",
+        search: { persona: "SALES_MANAGER" },
+      });
+      finish(data);
+    });
+    expect(
+      screen.queryByRole("table", { name: "Financial intelligence results" }),
+    ).not.toBeInTheDocument();
   });
 });

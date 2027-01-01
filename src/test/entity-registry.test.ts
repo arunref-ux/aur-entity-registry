@@ -387,13 +387,15 @@ describe("tenant isolation", () => {
       "Lakshmi Menon",
     );
     expect((await api.entityRegistry.listEntities({ search: "Ramesh" })).data.total).toBe(0);
-    for (const attempt of [
-      api.entityRegistry.getEntity(ramesh.id),
-      api.connectorRegistry.getSourceRecord(sunrise.record.id),
-      resolve("00872"),
-      api.entityMapping.getMapping(sunrise.pending[0]?.mapping.id ?? ""),
-    ])
-      expect((await failure(attempt)).code).toBe("NOT_FOUND");
+    for (const error of await Promise.all(
+      [
+        api.entityRegistry.getEntity(ramesh.id),
+        api.connectorRegistry.getSourceRecord(sunrise.record.id),
+        resolve("00872"),
+        api.entityMapping.getMapping(sunrise.pending[0]?.mapping.id ?? ""),
+      ].map(failure),
+    ))
+      expect(error.code).toBe("NOT_FOUND");
     const own = await sourceRecord("00880", "ESSL-101");
     expect(
       (
@@ -472,15 +474,15 @@ describe("storage", () => {
   it("migrates saved data in place and refuses a newer version without resetting", async () => {
     await confirm872();
     const step = {
-      to: 2,
-      description: "test step",
+      to: 4,
+      description: "test step after the released Phase 2A migration",
       migrate: (tx: Parameters<Parameters<IndexedDbDriver["mutate"]>[1]>[0]) => {
         for (const t of tx.all("tenants")) tx.put("tenants", { ...t, name: `${t.name}.` });
       },
     };
-    expect(await initialiseStorage(driver, createDemoDataset, [step])).toBe(2);
+    expect(await initialiseStorage(driver, createDemoDataset, [step])).toBe(4);
     expect((await sourceRecord("00872")).mappingStatus).toBe("VERIFIED");
-    await expect(initialiseStorage(driver, createDemoDataset, [])).rejects.toThrow("schema v2");
+    await expect(initialiseStorage(driver, createDemoDataset, [])).rejects.toThrow("schema v4");
     expect((await sourceRecord("00872")).mappingStatus).toBe("VERIFIED");
   });
 

@@ -45,6 +45,7 @@ export function createEntityRegistry(
     listEntities: (query, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "entity.view", downstream);
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         return runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const { entities } = projectRegistry(tx, ctx, scope);
           const applications = new Map(
@@ -81,16 +82,33 @@ export function createEntityRegistry(
     getEntity: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "entity.view", downstream);
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         const found = await runtime.read(ctx, REGISTRY_STORES, (tx) =>
           projectRegistry(tx, ctx, scope).entities.get(id),
         );
         if (!found) throw new ApiError("NOT_FOUND", "No such entity in this tenant.");
+        if (
+          ctx.demonstration?.organisationIds !== null &&
+          ctx.demonstration?.organisationIds !== undefined
+        ) {
+          const ref = found.entity.masterSourceReference;
+          if (
+            !ref ||
+            ref.sourceObjectType !== "BUSINESS_ORGANISATION" ||
+            !ctx.demonstration.organisationIds.includes(ref.sourceRecordId)
+          )
+            throw new ApiError(
+              "ACCESS_DENIED",
+              "Native organisation context is outside the assigned business scope.",
+            );
+        }
         return found;
       }),
 
     getEntityMappings: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "mapping.view", downstream);
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         return runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const { entities, sources } = projectRegistry(tx, ctx, scope);
           if (!entities.has(id)) throw new ApiError("NOT_FOUND", "No such entity in this tenant.");
@@ -113,6 +131,7 @@ export function createEntityRegistry(
     getNativeDetails: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "entity.view", downstream);
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         const master = await runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const { entities, sources } = projectRegistry(tx, ctx, scope);
           const view = entities.get(id);
@@ -222,6 +241,7 @@ export function createEntityRegistry(
     resolve: (input, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "mapping.view", downstream);
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         const asOf = input.asOf ?? ctx.now;
         try {
           toMillis(asOf);

@@ -1,3 +1,5 @@
+import { createTally, createDeals, createShopTalk } from "./adapters/financial-applications";
+import { createIntelligence } from "./adapters/intelligence";
 import type { Services } from "@/contracts/services";
 import { createAccessControl } from "./adapters/access-control";
 import { createAudit } from "./adapters/audit";
@@ -38,18 +40,34 @@ export async function createSimulatedServices(driver: StorageDriver): Promise<Se
   const teamManagement = createTeamManagement(runtime, accessControl);
   const businessContacts = createBusinessContacts(runtime, accessControl);
   const essl = createEsslConnector(runtime, accessControl);
+  const tally = createTally(runtime, accessControl);
+  const deals = createDeals(runtime, accessControl);
+  const shopTalk = createShopTalk(runtime, accessControl);
   const providers: ProviderMap = {
+    TALLY: tally,
     TEAM_MANAGEMENT: teamManagement,
     BUSINESS_CONTACTS: businessContacts,
     ESSL: essl,
   };
+  const entityRegistry = createEntityRegistry(runtime, accessControl, providers);
   return {
+    tally,
+    deals,
+    shopTalk,
+    intelligence: createIntelligence(runtime, {
+      accessControl,
+      tally,
+      deals,
+      shopTalk,
+      businessContacts,
+      entityRegistry,
+    }),
     accessControl,
     teamManagement,
     businessContacts,
     essl,
     connectorRegistry: createConnectorRegistry(runtime, accessControl, providers),
-    entityRegistry: createEntityRegistry(runtime, accessControl, providers),
+    entityRegistry,
     entityMapping: createEntityMapping(runtime, accessControl, providers),
     audit: createAudit(runtime, accessControl),
     implementationReference: createImplementationReference(runtime, accessControl),

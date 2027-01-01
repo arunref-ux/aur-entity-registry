@@ -1,4 +1,6 @@
 import { ApiError, type ApiResponse, type CallContext, type RequestOptions } from "@/contracts/api";
+import type { BusinessPersona, PlaygroundCondition } from "@/domain/financial";
+import { businessUserId, DEMO_TENANTS } from "./seed/financial";
 import type { OutageTarget, SimulationState } from "@/contracts/services";
 import type { StoreName } from "./storage/schema";
 import type { ReadTx, StorageDriver, WriteTx } from "./storage/transaction";
@@ -52,6 +54,7 @@ export class SimulationRuntime {
       }
       correlationId = ctx.correlationId;
       const data = await handler(ctx, { upstream: ctx });
+      this.assertCurrent(ctx, await this.state());
       return { requestId, correlationId, status: 200, data };
     } catch (cause) {
       const error =
@@ -65,6 +68,46 @@ export class SimulationRuntime {
       error.correlationId ||= correlationId;
       throw error;
     }
+  }
+
+  /** Controlled read-only delegation, never accepted from UI-supplied upstream handles. */
+  async demonstration(
+    actor: CallContext,
+    tenantId: string,
+    persona: BusinessPersona,
+    now: string,
+    condition: PlaygroundCondition,
+  ): Promise<RequestOptions> {
+    if (!this.issued.has(actor)) throw new ApiError("ACCESS_DENIED", "Unknown execution context.");
+    const organisationIds = await this.read(
+      actor,
+      ["users", "sourceInstances", "accountAssignments"],
+      (tx) => {
+        if (tx.get("users", actor.userId)?.role !== "INTERNAL_DEVELOPER" || actor.demonstration)
+          throw new ApiError(
+            "ACCESS_DENIED",
+            "Only the internal developer can operate controlled demonstrations.",
+          );
+        if (!DEMO_TENANTS.includes(tenantId) || !tx.get("users", businessUserId(persona)))
+          throw new ApiError("ACCESS_DENIED", "Unknown synthetic demonstration context.");
+        return persona === "SALES_MANAGER"
+          ? tx
+              .all("accountAssignments")
+              .filter((a) => a.tenantId === tenantId && a.userId === businessUserId(persona))
+              .flatMap((a) => a.organisationIds)
+          : null;
+      },
+    );
+    const ctx: CallContext = Object.freeze({
+      tenantId,
+      userId: businessUserId(persona),
+      now,
+      epoch: actor.epoch,
+      correlationId: actor.correlationId,
+      demonstration: Object.freeze({ condition, organisationIds }),
+    });
+    this.issued.add(ctx);
+    return { upstream: ctx };
   }
 
   state(): Promise<SimulationState> {
@@ -87,14 +130,27 @@ export class SimulationRuntime {
     });
   }
 
-  async assertAvailable(target: OutageTarget): Promise<void> {
-    if (!(await this.state()).outages[target]) return;
+  async assertAvailable(
+    target: OutageTarget | "TALLY" | "SHOPTALK" | "DEALS" | "ENTITY_REGISTRY",
+    ctx?: CallContext,
+  ): Promise<void> {
+    const state = await this.state();
+    const globalDown =
+      target === "ACCESS_CONTROL" || target === "ESSL" || target === "TEAM_MANAGEMENT"
+        ? state.outages[target]
+        : false;
+    if (!globalDown && ctx?.demonstration?.condition !== target) return;
     if (target === "ACCESS_CONTROL")
       throw new ApiError(
         "ACCESS_CONTROL_UNAVAILABLE",
         "Access Control is unavailable. Protected operations are blocked until it recovers.",
       );
-    const name = target === "ESSL" ? "eSSL Attendance" : "Aurumi Team Management";
+    const name =
+      target === "ESSL"
+        ? "eSSL Attendance"
+        : target === "TEAM_MANAGEMENT"
+          ? "Aurumi Team Management"
+          : target.replaceAll("_", " ");
     throw new ApiError("SOURCE_UNAVAILABLE", `${name} is not responding.`);
   }
 

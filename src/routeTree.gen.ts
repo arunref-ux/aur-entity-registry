@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as EntityTypesRouteImport } from './routes/entity-types'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as ImplementationReferenceRouteImport } from './routes/implementation-reference'
+import { Route as IntegrationPlaygroundRouteImport } from './routes/integration-playground'
 import { Route as MappingRouteImport } from './routes/mapping'
 import { Route as SimulationSettingsRouteImport } from './routes/simulation-settings'
 import { Route as SourceRecordsRouteImport } from './routes/source-records'
@@ -37,6 +38,11 @@ const HistoryRoute = HistoryRouteImport.update({
 const ImplementationReferenceRoute = ImplementationReferenceRouteImport.update({
   id: '/implementation-reference',
   path: '/implementation-reference',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IntegrationPlaygroundRoute = IntegrationPlaygroundRouteImport.update({
+  id: '/integration-playground',
+  path: '/integration-playground',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MappingRoute = MappingRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/entity-types': typeof EntityTypesRoute
   '/history': typeof HistoryRoute
   '/implementation-reference': typeof ImplementationReferenceRoute
+  '/integration-playground': typeof IntegrationPlaygroundRoute
   '/mapping': typeof MappingRoute
   '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
@@ -81,6 +88,7 @@ export interface FileRoutesByTo {
   '/entity-types': typeof EntityTypesRoute
   '/history': typeof HistoryRoute
   '/implementation-reference': typeof ImplementationReferenceRoute
+  '/integration-playground': typeof IntegrationPlaygroundRoute
   '/mapping': typeof MappingRoute
   '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
@@ -93,6 +101,7 @@ export interface FileRoutesById {
   '/entity-types': typeof EntityTypesRoute
   '/history': typeof HistoryRoute
   '/implementation-reference': typeof ImplementationReferenceRoute
+  '/integration-playground': typeof IntegrationPlaygroundRoute
   '/mapping': typeof MappingRoute
   '/simulation-settings': typeof SimulationSettingsRoute
   '/source-records': typeof SourceRecordsRoute
@@ -106,6 +115,7 @@ export interface FileRouteTypes {
     | '/entity-types'
     | '/history'
     | '/implementation-reference'
+    | '/integration-playground'
     | '/mapping'
     | '/simulation-settings'
     | '/source-records'
@@ -117,6 +127,7 @@ export interface FileRouteTypes {
     | '/entity-types'
     | '/history'
     | '/implementation-reference'
+    | '/integration-playground'
     | '/mapping'
     | '/simulation-settings'
     | '/source-records'
@@ -128,6 +139,7 @@ export interface FileRouteTypes {
     | '/entity-types'
     | '/history'
     | '/implementation-reference'
+    | '/integration-playground'
     | '/mapping'
     | '/simulation-settings'
     | '/source-records'
@@ -140,6 +152,7 @@ export interface RootRouteChildren {
   EntityTypesRoute: typeof EntityTypesRoute
   HistoryRoute: typeof HistoryRoute
   ImplementationReferenceRoute: typeof ImplementationReferenceRoute
+  IntegrationPlaygroundRoute: typeof IntegrationPlaygroundRoute
   MappingRoute: typeof MappingRoute
   SimulationSettingsRoute: typeof SimulationSettingsRoute
   SourceRecordsRoute: typeof SourceRecordsRoute
@@ -175,6 +188,13 @@ declare module '@tanstack/react-router' {
       path: '/implementation-reference'
       fullPath: '/implementation-reference'
       preLoaderRoute: typeof ImplementationReferenceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/integration-playground': {
+      id: '/integration-playground'
+      path: '/integration-playground'
+      fullPath: '/integration-playground'
+      preLoaderRoute: typeof IntegrationPlaygroundRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mapping': {
@@ -220,6 +240,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntityTypesRoute: EntityTypesRoute,
   HistoryRoute: HistoryRoute,
   ImplementationReferenceRoute: ImplementationReferenceRoute,
+  IntegrationPlaygroundRoute: IntegrationPlaygroundRoute,
   MappingRoute: MappingRoute,
   SimulationSettingsRoute: SimulationSettingsRoute,
   SourceRecordsRoute: SourceRecordsRoute,

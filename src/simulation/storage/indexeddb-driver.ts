@@ -8,7 +8,7 @@ import {
 } from "./transaction";
 
 /** Bump only when object stores are added; record-shape changes belong in migrations.ts. */
-const STRUCTURE_VERSION = 1;
+const STRUCTURE_VERSION = 2;
 
 export class IndexedDbDriver implements StorageDriver {
   readonly kind = "IndexedDB";

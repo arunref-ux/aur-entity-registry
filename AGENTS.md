@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,9 +28,14 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 # Entity Registry
+
 - Read `PROJECT_RULES.md` before changing code: it holds the layer boundaries and service rules, so adapters stay replaceable by the external FastAPI backend.
 - Persistence is browser-only (IndexedDB, localStorage fallback) behind `src/contracts`; add no cloud backend, because production is built separately.
 - UI code never imports `src/simulation`; `src/services` is the composition root, so swapping adapters touches one file.
+
+- Phase 2A financial consumers use application contracts, with accounting isolated in Tally and composition in the simulated intelligence adapter, so production adapters remain independently replaceable.
+- Synthetic business delegation is issued by SimulationRuntime only after internal playground authorisation and is read-only and epoch-bound, so developer access never grants ordinary tenant operations.

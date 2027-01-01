@@ -1,3 +1,11 @@
+import type {
+  DealsService,
+  FinancialAccessControl,
+  FinancialBusinessContacts,
+  ShopTalkService,
+  SimulatedIntelligenceService,
+  TallyConnectorService,
+} from "./financial";
 import type { Permission, AccessDecision, SimulatedUser } from "@/domain/access";
 import type { FieldComparison, MatchEvaluation } from "@/domain/matching";
 import type {
@@ -253,7 +261,7 @@ export interface TeamManagementService extends SourceRecordProvider {
   listTeamMembers(options?: RequestOptions): Reply<TeamMember[]>;
   getTeamMember(membershipId: string, options?: RequestOptions): Reply<TeamMember>;
 }
-export interface BusinessContactsService extends SourceRecordProvider {
+export interface BusinessContactsService extends SourceRecordProvider, FinancialBusinessContacts {
   listContacts(options?: RequestOptions): Reply<BusinessContact[]>;
   getContact(contactCode: string, options?: RequestOptions): Reply<BusinessContact>;
 }
@@ -261,7 +269,7 @@ export interface ESSLConnectorService extends SourceRecordProvider {
   listEmployees(sourceInstanceId: string, options?: RequestOptions): Reply<EsslEmployee[]>;
 }
 
-export interface AccessControlService {
+export interface AccessControlService extends FinancialAccessControl {
   evaluate(input: { permission: Permission }, options?: RequestOptions): Reply<AccessDecision>;
   getEffectivePermissions(options?: RequestOptions): Reply<Permission[]>;
 }
@@ -310,6 +318,10 @@ export interface SimulationControlService {
 }
 
 export interface Services {
+  tally: TallyConnectorService;
+  deals: DealsService;
+  shopTalk: ShopTalkService;
+  intelligence: SimulatedIntelligenceService;
   entityRegistry: EntityRegistryService;
   entityMapping: EntityMappingService;
   teamManagement: TeamManagementService;

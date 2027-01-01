@@ -15,11 +15,23 @@ export const PERMISSIONS = [
   "entityType.view",
   "reference.view",
   "simulation.configure",
+  "playground.view",
+  "finance.view",
+  "finance.contacts",
+  "finance.deals",
+  "finance.interactions",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export type RoleCode =
-  "TENANT_ADMIN" | "MAPPING_REVIEWER" | "VIEWER" | "CIA_SPECIALIST" | "INTERNAL_DEVELOPER";
+  | "TENANT_ADMIN"
+  | "MAPPING_REVIEWER"
+  | "VIEWER"
+  | "CIA_SPECIALIST"
+  | "INTERNAL_DEVELOPER"
+  | "BUSINESS_OWNER"
+  | "ACCOUNTANT"
+  | "SALES_MANAGER";
 
 const READ_ONLY: Permission[] = [
   "dashboard.view",
@@ -43,7 +55,29 @@ export const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
   VIEWER: READ_ONLY,
   // Upper bound only: the delegation's own action list narrows it further.
   CIA_SPECIALIST: [...READ_ONLY, "mapping.review"],
-  INTERNAL_DEVELOPER: ["entityType.view", "reference.view", "simulation.configure"],
+  INTERNAL_DEVELOPER: [
+    "entityType.view",
+    "reference.view",
+    "simulation.configure",
+    "playground.view",
+  ],
+  BUSINESS_OWNER: [
+    "entity.view",
+    "mapping.view",
+    "finance.view",
+    "finance.contacts",
+    "finance.deals",
+    "finance.interactions",
+  ],
+  ACCOUNTANT: ["entity.view", "mapping.view", "finance.view", "finance.contacts"],
+  SALES_MANAGER: [
+    "entity.view",
+    "mapping.view",
+    "finance.view",
+    "finance.contacts",
+    "finance.deals",
+    "finance.interactions",
+  ],
 };
 
 /** Permissions that describe the platform itself and expose no tenant records. */
@@ -51,6 +85,7 @@ const PLATFORM_PERMISSIONS: ReadonlySet<Permission> = new Set([
   "entityType.view",
   "reference.view",
   "simulation.configure",
+  "playground.view",
 ]);
 
 export interface Delegation {

@@ -1,4 +1,4 @@
-# Entity Registry v1.0 — Phase 1
+# Entity Registry v1.0 — Phase 2A
 
 Internal implementation reference for Aurumi developers, testers and documentation writers. This is not published product documentation; Doc Studio owns that.
 
@@ -10,7 +10,9 @@ Entity Registry primarily associates independently maintained external identitie
 
 Included: dashboard, entities, source records, entity mapping, mapping history, entity types, this reference and simulation settings.
 
-Excluded: an advanced reconciliation engine, financial or attendance intelligence, AI matching, a graph database or visual graph, an ontology editor, live integrations, LLM calls and production authentication.
+Phase 2A adds the internal Financial Intelligence Integration Playground described below.
+
+Excluded: an advanced reconciliation engine, attendance intelligence, AI matching, a graph database or visual graph, an ontology editor, live integrations, LLM calls and production authentication.
 
 ## 3. Architecture
 
@@ -208,6 +210,14 @@ PostgreSQL should enforce non-overlapping verified windows with an exclusion con
 
 ## 12. Release Changes
 
+### Entity Registry v1.0 — Phase 2A
+
+- Correct temporary contextual review-origin lifecycle on close and ordinary record opening without changing manual linking target context.
+- Add the Financial Intelligence Integration Playground, Tally source provider, typed financial consumers and actual authorised service traces.
+- Add accounting rules, explicit financial assignments, read-only business delegation and failure conditions.
+- Schema v3 / IndexedDB structure v2 extends synthetic data once, preserves Phase 1 data and decisions, and never reseeds on navigation.
+- Preserve existing workflows and protected documentation. No live APIs, cloud backend, LLM or deployment.
+
 ### Entity Registry v1.0 — Phase 1.1 Final Corrections
 
 - D04: Entity Details review preserves its originating canonical candidate, separately from manual linking; unavailable origins require refresh or explicit selection.
@@ -248,3 +258,77 @@ WRANGLER_SEND_METRICS=false bunx wrangler@4.177.0 dev --config dist/server/wrang
 Open `http://localhost:8082`. Chromium verified that the Dashboard and Entity Details hydrate without HTTP or runtime errors against this generated Worker output. This is local preview only, not deployment. No dependency, framework or deployment-infrastructure changes were made to work around the Vite preview mismatch.
 
 Production FastAPI/PostgreSQL replacement remains confined to typed HTTP service adapters in the composition root. Production must enforce tenant scope, permissions, complete identity keys, evidence freshness, non-overlapping periods and atomic audit writes server-side; browser simulation checks are not a security boundary.
+
+## 14. Phase 2A — Financial Intelligence Integration Playground
+
+### Purpose and participating applications
+
+The internal-only Integration Playground demonstrates how a deterministic simulated AI Studio Runtime consumes Tally receivables, verified Entity Registry mappings, Business Contacts, Deals and ShopTalk. It is not a CRM, accounting manager, question-management product or actual AI runtime. Only five versioned predefined questions (FI-01 through FI-05) are supported; no LLM or external API is called.
+
+### Contracts and ownership
+
+`src/contracts/financial.ts` adds TallyConnectorService, DealsService, ShopTalkService and SimulatedIntelligenceService. Business Contacts adds a batch organisation-context endpoint; Access Control adds an explicit business-scope endpoint. Existing `entityRegistry.resolve`, `getEntity`, mapping commands, connector projections, history and simulation remain authoritative.
+
+- Tally owns customer ledgers, invoices, dated allocated payments/credits and all monetary calculations. INR is calculated in integer minor units. Invoice eligibility uses contractual due date, strictly **more than 90 calendar days**, not invoice age. Cancelled, settled, non-positive and future-issued invoices are excluded; allocations after the as-of IST date are not deducted.
+- The simulated AI Studio Runtime calls application service interfaces, never their fixtures or tables. It aggregates ledger balances before one-to-many contact, deal and interaction enrichment. Verified internal canonical IDs consolidate ledger rows; unresolved ledgers remain financially visible. Native business details are never guessed from names, emails or mobile numbers.
+- Entity Registry owns verified effective identity resolution and its normal audit-backed mapping decisions; it does not calculate financial facts.
+- Deals and ShopTalk own their records and retrieve by shared Business Contacts organisation IDs directly. Explicit contact relationships carry organisation context, so a shared person does not join interactions to every organisation.
+
+### End-to-end example
+
+```text
+Tally / TALLY-001 / SUNRISE-BOOK / CUSTOMER_LEDGER / LED-342 + LED-343
+                       |
+          entityRegistry.resolve (verified and effective as of execution)
+                       |
+                internal canonical identity
+                       |
+          entityRegistry.getEntity -> native master ORG-001
+                       |
+          Business Contacts -> associated permitted contact persons
+                       |
+          Deals and ShopTalk -> ORG-001 directly, no redundant registry mapping
+                       |
+          authorised deterministic FI-05 response
+```
+
+Registry calls are needed only at the external-to-native identity boundary. Native Deals and ShopTalk never use Tally ledger IDs, display ENT numbers or names as join keys. Accounting Only mode bypasses registry and enrichment calls for independently authorised ledger scopes.
+
+### Synthetic data and persistence
+
+At 30 December 2026, LED-342 has ₹8,00,000 eligible outstanding and LED-343 ₹4,50,000. Both initially resolve to ABC Industries (₹12,50,000). Suggested LED-401/Sunrise Enterprises has ₹8,75,000, while unmapped LED-502/Delta Engineering has ₹4,20,000. The calculated baseline is ₹25,45,000 across four ledgers. ABC has two open deals totalling ₹45,00,000, Sunrise none, and Delta ₹18,00,000. Latest permitted interactions are 27 December, 18 November and 29 December respectively. Control invoices exercise exactly 90 days, recent/future due dates, future issuance, settlement, cancellation, partial payments and credits.
+
+Sunrise reuses existing native organisations and persons. Coastal has a separate corresponding synthetic scenario, scoped company and native references. Contact-role relationship records add accounting roles without changing existing contact attributes. Private and future interactions, closed/lost/cancelled deals and a shared contact provide filtering controls.
+
+Data schema v3 and IndexedDB structure v2 add the owning collections and apply a one-time idempotent extension. Existing Phase 1 entities, mappings, user decisions and immutable history are not overwritten. Loading or returning to the playground never seeds mappings again; only the explicit Reset Demo Data facility resets decisions. localStorage fallback remains available. Old tabs close their IndexedDB connection on version change; refresh those tabs after an upgrade.
+
+### Permissions and controlled execution
+
+Only Internal Developer receives `playground.view`, a platform permission; it receives no ordinary tenant entity, source or mapping access. Scenario execution first checks playground access, then issues an opaque, epoch-bound read-only synthetic business context. No user-supplied upstream context is trusted. Each application checks the effective business permissions itself.
+
+- Business Owner: organisation-wide permitted receivables, business contacts, open opportunities and permitted non-private interactions.
+- Accountant: receivables and accounting-role contact persons; Deals and ShopTalk capabilities are denied before protected records are retrieved.
+- Sales Manager: explicit tenant/company/ledger assignment to ABC's two ledgers, native organisation and sales-west team. Neither customer management nor name matching implies accounting access. An assigned ledger remapped to an unassigned organisation cannot reveal that organisation's native context.
+
+The context is a functional browser simulation, not authentication or a production security boundary. Business personas are not offered as ordinary global session choices. Protected responses and traces contain only the permitted values; all result state is discarded on scenario/persona/tenant changes, Clear Results and context remount. Pending responses are invalidated by execution generation and simulation epoch.
+
+### Missing information, outages and trace
+
+Question-specific capability execution avoids unnecessary lookups. Tally and Access Control failures produce an unavailable financial answer, not a zero balance. Registry failure retains independently authorised source-level accounting without guessed native enrichment. Deals or ShopTalk failure preserves valid accounting and contact data with a qualification; unavailable/restricted values are never interpreted as zero deals or no recorded interaction. Suggested, conflicting, inactive, expired, unknown and unmapped identities do not authorise native enrichment. Verified identities without a native organisation can consolidate financial information but never fabricate CRM data.
+
+FI-03 returns assessed verified customers with open deals and marks incomplete coverage. FI-04 uses the as-of instant minus 30 days and only classifies no-contact when identity and permitted available interaction evidence are sufficient; otherwise groups are explicitly unassessed. Financial scope totals are labelled separately from question-match totals.
+
+Trace entries wrap actual asynchronous service execution with service/operation, outcome, source/result counts, measured duration and shared correlation ID. Expand entries for sanitised requests and authorised outcome summaries. Restricted records are not retrieved to hide them afterwards. Private interactions never appear in result rows, details, raw response or trace.
+
+### Demonstration walkthrough
+
+1. In Simulation, choose Isha Nambiar / Aurumi Internal Developer; open Engineering → Integration Playground.
+2. Select Sunrise Hospitality, Business Owner, Tally, 30 December 2026, FI-05 and Accounting + Verified Entity Mappings. Run Intelligence: four ledgers, one resolved organisation, two unresolved sources, ₹25,45,000.
+3. Expand Sunrise's Details and choose Review LED-401 mapping. This explicitly changes to the existing Tenant Administrator context and aligns the simulation clock with the selected as-of instant. Confirm the normal suggestion. Return using **Return to Integration Playground as Internal Developer**; run again. Sunrise now has permitted contacts, its 18 November interaction and no open deals; the balance is unchanged.
+4. Review LED-502 and use Search Existing Entities to select Delta Engineering, justify and establish the normal manual mapping. Return and rerun: Delta shows permitted contacts, 29 December interaction and ₹18,00,000 pipeline.
+5. Deactivate an external mapping in the ordinary workflow. Run at/after its exclusive effective end; enrichment disappears while balances remain. Select an earlier as-of instant inside its effective window to verify historical identity resolution.
+6. Compare Accounting Only, Accountant and Sales Manager; inspect authorised invoice evidence and traces. Expand Simulation Conditions and run each failure mode. Clear Results removes prior output without changing mappings.
+
+### Production replacement boundaries
+
+Keep HTTP implementations behind the same typed contracts and swap them at the composition root. Production engineering independently implements FastAPI/PostgreSQL, authoritative provider reads, authenticated business context forwarding, explicit entitlements, exact complete source keys, as-of allocations and effective mappings. Doc Studio remains the authoritative guide/help publication platform. The existing protected Markdown download remains the internal reference mechanism. This is a synthetic engineering reference, not production-ready software, and was not deployed.

@@ -1,3 +1,6 @@
+import { appendFinancialDemo } from "./financial";
+import { SnapshotTx } from "../storage/transaction";
+import type { StoreName } from "../storage/schema";
 import type { SimulatedUser } from "@/domain/access";
 import { evaluateMatch, toEvidence, type MatchEvaluation } from "@/domain/matching";
 import type {
@@ -553,7 +556,13 @@ export function createDemoDataset(): Dataset {
       organisations: COASTAL_ORGANISATIONS,
     }),
   ];
-  return {
+  const dataset: Dataset = {
+    tallyLedgers: [],
+    invoices: [],
+    deals: [],
+    interactions: [],
+    contactRelationships: [],
+    accountAssignments: [],
     simulation: [
       {
         id: "simulation",
@@ -581,4 +590,6 @@ export function createDemoDataset(): Dataset {
     businessContacts: tenants.flatMap((t) => t.contacts),
     esslEmployees: tenants.flatMap((t) => t.employees),
   };
+  appendFinancialDemo(new SnapshotTx(new Map(Object.entries(dataset) as [StoreName, unknown[]][])));
+  return dataset;
 }

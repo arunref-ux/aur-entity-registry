@@ -1,5 +1,6 @@
 import {
   Boxes,
+  FlaskConical,
   Database,
   FileText,
   GitCompareArrows,
@@ -11,6 +12,17 @@ import {
 import type { Permission } from "@/domain/access";
 
 export const NAVIGATION = [
+  {
+    section: "Engineering",
+    items: [
+      {
+        to: "/integration-playground",
+        label: "Integration Playground",
+        icon: FlaskConical,
+        permission: "playground.view",
+      },
+    ],
+  },
   {
     section: "Overview",
     items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard, permission: "dashboard.view" }],

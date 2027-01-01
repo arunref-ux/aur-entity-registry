@@ -65,11 +65,13 @@ export function ContextSelectors() {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {snapshot.users.map((u) => (
-              <SelectItem key={u.id} value={u.id}>
-                {u.name} · {u.roleLabel}
-              </SelectItem>
-            ))}
+            {snapshot.users
+              .filter((u) => !u.id.startsWith("demo-"))
+              .map((u) => (
+                <SelectItem key={u.id} value={u.id}>
+                  {u.name} · {u.roleLabel}
+                </SelectItem>
+              ))}
           </SelectContent>
         </Select>
       </div>

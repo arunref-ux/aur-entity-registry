@@ -1,3 +1,4 @@
+import { createFinancialContacts } from "./financial-applications";
 import { ApiError, type CallContext, type RequestOptions } from "@/contracts/api";
 import type {
   AccessControlService,
@@ -194,6 +195,7 @@ export function createBusinessContacts(
     return load(ctx);
   };
   return {
+    getOrganisationContexts: createFinancialContacts(runtime, access),
     ...sourceProvider("BUSINESS_CONTACTS", runtime, access, async (ctx) => {
       const contacts = await load(ctx);
       const names = new Map(contacts.map((c) => [c.contactCode, c.name]));

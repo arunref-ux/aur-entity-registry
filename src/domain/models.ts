@@ -54,7 +54,7 @@ export interface CanonicalEntity {
   version: number;
 }
 
-export type SourceProvider = "TEAM_MANAGEMENT" | "BUSINESS_CONTACTS" | "ESSL";
+export type SourceProvider = "TEAM_MANAGEMENT" | "BUSINESS_CONTACTS" | "ESSL" | "TALLY";
 export type ConnectionStatus = "CONNECTED" | "UNAVAILABLE" | "DISCONNECTED";
 
 export interface SourceInstance {

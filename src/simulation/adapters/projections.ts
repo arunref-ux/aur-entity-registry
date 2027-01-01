@@ -56,7 +56,7 @@ export function projectRegistry(
     rows.filter((r) => r.tenantId === ctx.tenantId);
   const outages = tx.get("simulation", "simulation")?.outages;
   const down = (provider: SourceProvider) =>
-    provider !== "BUSINESS_CONTACTS" && outages?.[provider] === true;
+    (provider === "ESSL" || provider === "TEAM_MANAGEMENT") && outages?.[provider] === true;
   const types = tx.all("entityTypes");
   const typeById = new Map(types.map((t) => [t.id, t]));
   const instances = new Map(

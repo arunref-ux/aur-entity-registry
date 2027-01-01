@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import type { SourceRecordView, StatusCounts } from "@/contracts/services";
 import { formatDateTime } from "@/domain/time";
 import { useApi, useCommand, usePermissions } from "@/hooks/use-api";
+import { useSimulation } from "@/hooks/use-simulation";
 import { useFilterOptions } from "@/hooks/use-filter-options";
 import { pageHead, tableSearch, text, toDirection } from "@/lib/search-params";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/mapping")({
     record: text,
     target: text,
     origin: text,
+    playground: text,
   }),
   head: () => pageHead("Entity Mapping", "Review and establish verified cross-system mappings."),
   component: () => (
@@ -83,6 +85,7 @@ function actionLabel(view: SourceRecordView, canReview: boolean, canMap: boolean
 function MappingPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { apply, snapshot } = useSimulation();
   const { can } = usePermissions();
   const options = useFilterOptions();
   const target = useApi(
@@ -127,7 +130,7 @@ function MappingPage() {
     search.mappingStatus,
   );
   const open = (record: string) =>
-    void navigate({ to: ".", search: (prev) => ({ ...prev, record }) });
+    void navigate({ to: ".", search: (prev) => ({ ...prev, record, origin: "" }) });
 
   const columns: Column<SourceRecordView>[] = [
     {
@@ -199,6 +202,27 @@ function MappingPage() {
           )
         }
       />
+      {search.playground === "financial" && (
+        <Panel className="mb-3 p-3">
+          <p className="mb-2 text-xs">
+            Operational mapping changes use the existing Tenant Administrator permissions, not
+            developer playground access.
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={async () => {
+              await apply((s) => s.switchContext({ userId: "user-developer" }));
+              await navigate({
+                to: "/integration-playground",
+                search: { tenant: snapshot.state.tenantId, asOf: snapshot.state.now },
+              });
+            }}
+          >
+            Return to Integration Playground as Internal Developer
+          </Button>
+        </Panel>
+      )}
       {search.target && (
         <Panel className="mb-3 p-3">
           <p className="text-sm">
