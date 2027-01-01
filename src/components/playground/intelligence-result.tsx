@@ -111,7 +111,7 @@ export function IntelligenceResultView({
                     "Outstanding >90 days",
                     "Oldest overdue",
                     "Contact person",
-                    "Last interaction",
+                    "Latest visible interaction",
                     "Open deal value",
                     "Identity / Details",
                   ].map((h) => (
@@ -143,22 +143,42 @@ export function IntelligenceResultView({
                       {row.contacts.state === "AVAILABLE"
                         ? row.contacts.value?.contacts
                             .map((c) => `${c.person.name} · ${c.role}`)
-                            .join("; ") || "No applicable contact"
+                            .join("; ") ||
+                          (row.contacts.completeness === "LIMITED"
+                            ? "No contact visible within your scope"
+                            : "No applicable contact")
                         : stateLabel(row.contacts.state)}
+                      {row.contacts.completeness === "LIMITED" && (
+                        <p className="mt-1 text-muted-foreground">Limited contact scope</p>
+                      )}
                     </td>
                     <td className="min-w-32 px-4 py-3">
                       {row.interactions.state === "AVAILABLE"
                         ? row.interactions.value?.[0]
                           ? formatDateTime(row.interactions.value[0].at)
-                          : "No recorded interaction"
+                          : row.interactions.completeness === "LIMITED"
+                            ? "No interaction visible within your scope"
+                            : "No recorded interaction in business scope"
                         : stateLabel(row.interactions.state)}
+                      {row.interactions.state === "AVAILABLE" && (
+                        <p className="mt-1 text-muted-foreground">
+                          {row.interactions.completeness === "LIMITED"
+                            ? "Limited interaction scope"
+                            : "Complete applicable business scope"}
+                        </p>
+                      )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       {row.deals.state === "AVAILABLE"
                         ? row.deals.value?.length
                           ? formatINR(row.deals.value.reduce((s, d) => s + d.valueMinor, 0))
-                          : "No open deals"
+                          : row.deals.completeness === "LIMITED"
+                            ? "No open deals visible within your team scope"
+                            : "No open deals"
                         : stateLabel(row.deals.state)}
+                      {row.deals.completeness === "LIMITED" && (
+                        <p className="mt-1 text-muted-foreground">Visible team-scoped value only</p>
+                      )}
                     </td>
                     <td className="min-w-44 px-4 py-3">
                       <Badge variant="outline">{row.identityStatus}</Badge>

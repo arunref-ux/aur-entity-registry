@@ -187,37 +187,32 @@ export function createFinancialContacts(
     runtime.call(options, async (ctx, downstream) => {
       const scope = await financialScope(runtime, access, ctx, downstream, "finance.contacts");
       const ids = permittedIds(input.organisationIds, scope);
-      return runtime.read(
-        ctx,
-        ["businessContacts", "contactRelationships", "users"],
-        (tx): OrganisationContext[] => {
-          const accountant = tx.get("users", ctx.userId)?.role === "ACCOUNTANT";
-          const own = tx
-            .all("businessContacts")
-            .filter((c) => c.tenantId === ctx.tenantId && c.status === "ACTIVE");
-          const relationships = tx
-            .all("contactRelationships")
-            .filter(
-              (r) =>
-                r.tenantId === ctx.tenantId &&
-                ids.has(r.organisationId) &&
-                (!accountant || r.accounting),
-            );
-          return own
-            .filter((c) => c.kind === "ORGANISATION" && ids.has(c.contactCode))
-            .map((organisation) => ({
-              organisation,
-              contacts: relationships
-                .filter((r) => r.organisationId === organisation.contactCode)
-                .flatMap((r) => {
-                  const person = own.find(
-                    (c) => c.kind === "PERSON" && c.contactCode === r.personId,
-                  );
-                  return person ? [{ person, role: r.role }] : [];
-                }),
-            }));
-        },
-      );
+      return runtime.read(ctx, ["businessContacts", "contactRelationships", "users"], (tx) => {
+        const accountant = tx.get("users", ctx.userId)?.role === "ACCOUNTANT";
+        const own = tx
+          .all("businessContacts")
+          .filter((c) => c.tenantId === ctx.tenantId && c.status === "ACTIVE");
+        const relationships = tx
+          .all("contactRelationships")
+          .filter(
+            (r) =>
+              r.tenantId === ctx.tenantId &&
+              ids.has(r.organisationId) &&
+              (!accountant || r.accounting),
+          );
+        const records: OrganisationContext[] = own
+          .filter((c) => c.kind === "ORGANISATION" && ids.has(c.contactCode))
+          .map((organisation) => ({
+            organisation,
+            contacts: relationships
+              .filter((r) => r.organisationId === organisation.contactCode)
+              .flatMap((r) => {
+                const person = own.find((c) => c.kind === "PERSON" && c.contactCode === r.personId);
+                return person ? [{ person, role: r.role }] : [];
+              }),
+          }));
+        return { records, completeness: accountant ? ("LIMITED" as const) : ("COMPLETE" as const) };
+      });
     });
 }
 export function createDeals(
@@ -230,8 +225,9 @@ export function createDeals(
         const scope = await financialScope(runtime, access, ctx, downstream, "finance.deals");
         await runtime.assertAvailable("DEALS", ctx);
         const ids = permittedIds(input.organisationIds, scope);
-        return runtime.read(ctx, ["deals"], (tx) =>
-          tx
+        return runtime.read(ctx, ["deals"], (tx) => ({
+          completeness: scope.team === null ? ("COMPLETE" as const) : ("LIMITED" as const),
+          records: tx
             .all("deals")
             .filter(
               (d) =>
@@ -239,9 +235,11 @@ export function createDeals(
                 ids.has(d.organisationId) &&
                 (scope.team === null || d.team === scope.team) &&
                 Date.parse(d.openedAt) <= Date.parse(input.asOf) &&
-                d.status === "OPEN",
+                (d.closedAt !== null
+                  ? Date.parse(input.asOf) < Date.parse(d.closedAt)
+                  : d.status === "OPEN"),
             ),
-        );
+        }));
       }),
   };
 }
@@ -261,8 +259,9 @@ export function createShopTalk(
         );
         await runtime.assertAvailable("SHOPTALK", ctx);
         const ids = permittedIds(input.organisationIds, scope);
-        return runtime.read(ctx, ["interactions"], (tx) =>
-          tx
+        return runtime.read(ctx, ["interactions"], (tx) => ({
+          completeness: scope.team === null ? ("COMPLETE" as const) : ("LIMITED" as const),
+          records: tx
             .all("interactions")
             .filter(
               (i) =>
@@ -273,7 +272,7 @@ export function createShopTalk(
                 Date.parse(i.at) <= Date.parse(input.asOf),
             )
             .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
-        );
+        }));
       }),
   };
 }

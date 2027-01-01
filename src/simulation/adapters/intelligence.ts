@@ -13,6 +13,7 @@ import {
   type InformationState,
   type IntelligenceResult,
   type IntelligenceRow,
+  type ScopedInformation,
 } from "@/domain/financial";
 import { toMillis } from "@/domain/time";
 import type { SimulationRuntime } from "../runtime";
@@ -241,8 +242,8 @@ export function createIntelligence(
                 : undefined;
               const master = entity?.entity.masterSourceReference;
               byLedger.set(item.ledger.id, {
-                id: result?.entityInternalId ?? null,
-                displayId: result?.entityId ?? null,
+                id: entity ? (result?.entityInternalId ?? null) : null,
+                displayId: entity ? (result?.entityId ?? null) : null,
                 organisationId:
                   entity?.entityType.code === "ORGANISATION" &&
                   master?.sourceObjectType === "BUSINESS_ORGANISATION"
@@ -252,13 +253,16 @@ export function createIntelligence(
                 status:
                   resolved.state !== "AVAILABLE"
                     ? "Source unavailable"
-                    : result?.resolutionStatus === "RESOLVED"
-                      ? "Verified"
-                      : result?.mappingStatus === "SUGGESTED"
-                        ? "Suggested · Identity unresolved"
-                        : result?.mappingStatus === "CONFLICT"
-                          ? "Conflict · Identity unresolved"
-                          : "Identity unresolved",
+                    : result?.resolutionStatus === "RESTRICTED" ||
+                        (result?.entityInternalId && !entity)
+                      ? "Identity restricted or unavailable"
+                      : result?.resolutionStatus === "RESOLVED"
+                        ? "Verified"
+                        : result?.mappingStatus === "SUGGESTED"
+                          ? "Suggested · Identity unresolved"
+                          : result?.mappingStatus === "CONFLICT"
+                            ? "Conflict · Identity unresolved"
+                            : "Identity unresolved",
               });
             }
           }
@@ -279,18 +283,31 @@ export function createIntelligence(
           required: boolean,
           service: string,
           operation: string,
-          fn: (ids: string[], options: RequestOptions) => Promise<ApiResponse<T[]>>,
+          fn: (
+            ids: string[],
+            options: RequestOptions,
+          ) => Promise<ApiResponse<ScopedInformation<T>>>,
         ): Promise<Enrichment<T[]>> {
           if (!required || input.mode === "ACCOUNTING_ONLY") return empty("NOT_REQUIRED");
           if (!organisationIds.length) return empty("UNRESOLVED");
-          return execute(
+          const response = await execute(
             service,
             operation,
             organisationIds.length,
             { organisationIds, asOf: input.asOf },
             () => fn(organisationIds, downstream),
-            (r) => r.length,
+            (r) => r.records.length,
           );
+          if (!response.value) return empty(response.state);
+          if (response.value.completeness === "LIMITED")
+            qualifications.push(
+              `${service}: Limited visible information within your permitted scope; absence does not establish organisation-wide absence.`,
+            );
+          return {
+            state: "AVAILABLE",
+            value: response.value.records,
+            completeness: response.value.completeness,
+          };
         }
         const contacts = await native(
           question.contacts,
@@ -322,7 +339,12 @@ export function createIntelligence(
           if (!first) continue;
           const resolved = byLedger.get(first.ledger.id);
           const orgId = resolved?.organisationId ?? null;
-          const nativeState = resolved?.id ? "NO_NATIVE_REFERENCE" : "UNRESOLVED";
+          const nativeState =
+            resolved?.status === "Identity restricted or unavailable"
+              ? "RESTRICTED"
+              : resolved?.id
+                ? "NO_NATIVE_REFERENCE"
+                : "UNRESOLVED";
           const forOrg = <T>(
             information: Enrichment<T[]>,
             filter: (value: T) => boolean,
@@ -332,7 +354,13 @@ export function createIntelligence(
               : !orgId
                 ? empty(nativeState)
                 : information.value
-                  ? { state: "AVAILABLE", value: information.value.filter(filter) }
+                  ? {
+                      state: "AVAILABLE",
+                      value: information.value.filter(filter),
+                      ...(information.completeness
+                        ? { completeness: information.completeness }
+                        : {}),
+                    }
                   : empty(information.state);
           const contactRows = forOrg(contacts, (r) => r.organisation.contactCode === orgId);
           const row: IntelligenceRow = {
@@ -349,7 +377,11 @@ export function createIntelligence(
             invoices: records.flatMap((r) => r.invoices),
             outstandingMinor: records.reduce((s, r) => s + r.outstandingMinor, 0),
             oldestDaysOverdue: Math.max(...records.map((r) => r.oldestDaysOverdue)),
-            contacts: { state: contactRows.state, value: contactRows.value?.[0] ?? null },
+            contacts: {
+              state: contactRows.state,
+              value: contactRows.value?.[0] ?? null,
+              ...(contactRows.completeness ? { completeness: contactRows.completeness } : {}),
+            },
             deals: forOrg(deals, (d) => d.organisationId === orgId),
             interactions: forOrg(interactions, (i) => i.organisationId === orgId),
             assessment: "MATCH",
@@ -360,22 +392,26 @@ export function createIntelligence(
                 ? "UNASSESSED"
                 : row.deals.value?.length
                   ? "MATCH"
-                  : "NOT_MATCHED";
+                  : row.deals.completeness === "LIMITED"
+                    ? "UNASSESSED"
+                    : "NOT_MATCHED";
           if (input.questionId === "FI-04") {
             const latest = row.interactions.value?.[0];
             row.assessment =
               row.interactions.state !== "AVAILABLE"
                 ? "UNASSESSED"
-                : !latest || toMillis(latest.at) < toMillis(input.asOf) - 30 * 86_400_000
-                  ? "MATCH"
-                  : "NOT_MATCHED";
+                : latest && toMillis(latest.at) >= toMillis(input.asOf) - 30 * 86_400_000
+                  ? "NOT_MATCHED"
+                  : row.interactions.completeness === "LIMITED"
+                    ? "UNASSESSED"
+                    : "MATCH";
+            if (row.interactions.state === "AVAILABLE" && row.assessment === "UNASSESSED")
+              qualifications.push(
+                "Recent contact cannot be established from the interaction history available within your scope.",
+              );
           }
           if (row.assessment === "UNASSESSED") unassessedCount++;
-          if (
-            row.assessment !== "NOT_MATCHED" &&
-            (input.questionId !== "FI-03" || row.assessment === "MATCH")
-          )
-            rows.push(row);
+          if (row.assessment !== "NOT_MATCHED") rows.push(row);
         }
         const unresolved = accounting.value.filter((r) => !byLedger.get(r.ledger.id)?.id).length;
         if (input.mode === "ENRICHED" && unresolved)

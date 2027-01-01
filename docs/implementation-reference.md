@@ -1,4 +1,4 @@
-# Entity Registry v1.0 — Phase 2A
+# Entity Registry v1.0 — Phase 2A.1
 
 Internal implementation reference for Aurumi developers, testers and documentation writers. This is not published product documentation; Doc Studio owns that.
 
@@ -210,6 +210,13 @@ PostgreSQL should enforce non-overlapping verified windows with an exclusion con
 
 ## 12. Release Changes
 
+### Entity Registry v1.0 — Phase 2A.1
+
+- K01: application contracts return an explicit COMPLETE/LIMITED applicable information scope based on entitlements, never on hidden-record existence. FI-03/FI-04 retain unassessed groups and exclude them from confirmed-match subtotals. Interaction dates and partial contact/deal results are accurately qualified.
+- K02: delegated registry lists filter permitted identities before search/count/sort/pagination; batch resolution removes restricted identifiers before composition. Restricted ledger enrichment remains neutral, separately ledger-grouped and absent from serialised identity fields and trace parameters. General registry mapping/native-detail/dashboard operations are denied under business delegation; operational administration is unchanged.
+- K03: historical open opportunities use inclusive opening and exclusive recorded closing instants, rather than current status alone. Closed opportunities without a known closing instant are not revived.
+- Preserve baseline seed, financial calculations, saved mappings, migration history and all five questions. No new dependencies, cloud services or deployment.
+
 ### Entity Registry v1.0 — Phase 2A
 
 - Correct temporary contextual review-origin lifecycle on close and ordinary record opening without changing manual linking target context.
@@ -316,9 +323,19 @@ The context is a functional browser simulation, not authentication or a producti
 
 Question-specific capability execution avoids unnecessary lookups. Tally and Access Control failures produce an unavailable financial answer, not a zero balance. Registry failure retains independently authorised source-level accounting without guessed native enrichment. Deals or ShopTalk failure preserves valid accounting and contact data with a qualification; unavailable/restricted values are never interpreted as zero deals or no recorded interaction. Suggested, conflicting, inactive, expired, unknown and unmapped identities do not authorise native enrichment. Verified identities without a native organisation can consolidate financial information but never fabricate CRM data.
 
-FI-03 returns assessed verified customers with open deals and marks incomplete coverage. FI-04 uses the as-of instant minus 30 days and only classifies no-contact when identity and permitted available interaction evidence are sufficient; otherwise groups are explicitly unassessed. Financial scope totals are labelled separately from question-match totals.
+FI-03 returns assessed verified customers with visible open deals and retains unassessed groups where evidence cannot support an organisation-wide conclusion. FI-04 uses the as-of instant minus 30 days and only classifies no-contact when identity and permitted available interaction evidence are sufficient; otherwise groups are explicitly unassessed. Financial scope totals are labelled separately from question-match totals.
 
 Trace entries wrap actual asynchronous service execution with service/operation, outcome, source/result counts, measured duration and shared correlation ID. Expand entries for sanitised requests and authorised outcome summaries. Restricted records are not retrieved to hide them afterwards. Private interactions never appear in result rows, details, raw response or trace.
+
+### Permission scope and information completeness (Phase 2A.1)
+
+Permission to read some records is not proof of complete applicable history. Deals and ShopTalk return COMPLETE for the full permitted business scope or LIMITED for team visibility. Business Contacts marks accounting-role-only contact information LIMITED. These indicators depend only on entitlements, not on whether any hidden records exist; no hidden counts, teams, dates, values or user identities are exposed.
+
+A recent permitted interaction disproves a no-contact match, including exactly 30 days before the as-of instant. Without recent contact, FI-04 requires complete applicable business history to confirm a match; limited, unavailable, denied or unresolved evidence is UNASSESSED and excluded from the confirmed-match subtotal. The independently authorised accounting total remains visible separately. FI-02/FI-05 show the latest visible interaction, not an unsupported organisation-wide last contact. Limited empty contacts or open deals are qualified as visible-scope absence, not organisation-wide absence. FI-03 visible team deals are explicitly scoped; limited empty deals remain unassessed, whereas complete empty deals are a valid non-match.
+
+Registry identity entitlement is independent of financial ledger assignment. If an administrator remaps an assigned ledger to an unassigned organisation, the financial ledger and amount remain authorised but canonical IDs, native references, identity grouping keys, native names and enrichment do not enter the response or trace. Delegated lists/search/details and batch resolution enforce the same permitted native identity scope. Restricted ledgers remain separate source-ledger groups. Business demonstrations remain read-only and epoch-bound.
+
+Historical Deals includes a known interval only when openedAt <= asOf < closedAt. With no closing instant, only currently OPEN opportunities are eligible after opening; missing history for won/lost/cancelled opportunities is never invented. ABC's recorded ₹6,00,000 opportunity is included on 20 October 2026 and immediately before its 1 November close, but not at or after that instant. The 30 December reference open-deal value stays ₹45,00,000, and receivables stay ₹25,45,000.
 
 ### Demonstration walkthrough
 

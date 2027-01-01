@@ -142,6 +142,10 @@ export interface BusinessScope {
   organisationIds: string[] | null;
   team: string | null;
 }
+export interface ScopedInformation<T> {
+  records: T[];
+  completeness: "COMPLETE" | "LIMITED";
+}
 export interface OrganisationContext {
   organisation: BusinessContact;
   contacts: { person: BusinessContact; role: string }[];
@@ -156,6 +160,7 @@ export type InformationState =
 export interface Enrichment<T> {
   state: InformationState;
   value: T | null;
+  completeness?: "COMPLETE" | "LIMITED";
 }
 export interface IntelligenceRow {
   key: string;

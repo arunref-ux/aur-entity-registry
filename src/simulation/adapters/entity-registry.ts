@@ -1,4 +1,4 @@
-import { ApiError } from "@/contracts/api";
+import { ApiError, type CallContext } from "@/contracts/api";
 import type {
   AccessControlService,
   DashboardSummary,
@@ -16,6 +16,23 @@ import { appendEvent, visibleEvents } from "./audit";
 import type { ProviderMap } from "./connector-registry";
 import { matches, matchesSearch, paginate } from "./paging";
 import { countStatuses, projectRegistry, REGISTRY_STORES } from "./projections";
+
+/** Delegated business identity scope is independent of source-ledger access. */
+function permittedIdentity(ctx: CallContext, entity: CanonicalEntity): boolean {
+  const ids = ctx.demonstration?.organisationIds;
+  if (ids === undefined || ids === null) return true;
+  const ref = entity.masterSourceReference;
+  return (
+    !!ref && ref.sourceObjectType === "BUSINESS_ORGANISATION" && ids.includes(ref.sourceRecordId)
+  );
+}
+function denyGeneralDelegatedRead(ctx: CallContext): void {
+  if (ctx.demonstration)
+    throw new ApiError(
+      "ACCESS_DENIED",
+      "General registry operations are not available in business demonstrations.",
+    );
+}
 
 function coverage(views: SourceRecordView[]) {
   const eligible = views.filter(
@@ -39,6 +56,7 @@ export function createEntityRegistry(
     listEntityTypes: (options) =>
       runtime.call(options, async (ctx, downstream) => {
         await authorise(access, "entityType.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         return runtime.read(ctx, ["entityTypes"], (tx) => tx.all("entityTypes"));
       }),
 
@@ -53,6 +71,7 @@ export function createEntityRegistry(
           );
           const rows = [...entities.values()].filter(
             (v) =>
+              permittedIdentity(ctx, v.entity) &&
               matches(query.entityType, v.entityType.code) &&
               matches(query.status, v.entity.status) &&
               matches(query.verification, v.entity.verificationStatus) &&
@@ -87,27 +106,18 @@ export function createEntityRegistry(
           projectRegistry(tx, ctx, scope).entities.get(id),
         );
         if (!found) throw new ApiError("NOT_FOUND", "No such entity in this tenant.");
-        if (
-          ctx.demonstration?.organisationIds !== null &&
-          ctx.demonstration?.organisationIds !== undefined
-        ) {
-          const ref = found.entity.masterSourceReference;
-          if (
-            !ref ||
-            ref.sourceObjectType !== "BUSINESS_ORGANISATION" ||
-            !ctx.demonstration.organisationIds.includes(ref.sourceRecordId)
-          )
-            throw new ApiError(
-              "ACCESS_DENIED",
-              "Native organisation context is outside the assigned business scope.",
-            );
-        }
+        if (!permittedIdentity(ctx, found.entity))
+          throw new ApiError(
+            "ACCESS_DENIED",
+            "Native organisation context is outside the assigned business scope.",
+          );
         return found;
       }),
 
     getEntityMappings: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "mapping.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         return runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const { entities, sources } = projectRegistry(tx, ctx, scope);
@@ -131,6 +141,7 @@ export function createEntityRegistry(
     getNativeDetails: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "entity.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
         const master = await runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const { entities, sources } = projectRegistry(tx, ctx, scope);
@@ -250,7 +261,7 @@ export function createEntityRegistry(
         }
         if (input.sourceRecordIds.length === 0 || input.sourceRecordIds.length > 500)
           throw new ApiError("VALIDATION_FAILED", "Provide between 1 and 500 source record IDs.");
-        return runtime.read(ctx, REGISTRY_STORES, (tx) => {
+        return runtime.read(ctx, [...REGISTRY_STORES, "accountAssignments"], (tx) => {
           const instance = tx
             .all("sourceInstances")
             .find((i) => i.id === input.sourceInstanceId && i.tenantId === ctx.tenantId);
@@ -259,6 +270,28 @@ export function createEntityRegistry(
           const mappings = tx.all("mappings").filter((m) => m.tenantId === ctx.tenantId);
           const entities = new Map(tx.all("entities").map((e) => [e.id, e]));
           const results = input.sourceRecordIds.map((sourceRecordId): ResolveResult => {
+            if (ctx.demonstration) {
+              const allowed = tx
+                .all("accountAssignments")
+                .filter(
+                  (a) =>
+                    a.tenantId === ctx.tenantId &&
+                    a.userId === ctx.userId &&
+                    a.sourceInstanceId === instance.id &&
+                    (!input.namespace || a.companyId === input.namespace),
+                );
+              if (
+                ctx.demonstration.organisationIds !== null &&
+                !allowed.some((a) => a.ledgerIds.includes(sourceRecordId))
+              )
+                return {
+                  sourceRecordId,
+                  resolutionStatus: "RESTRICTED",
+                  mappingStatus: null,
+                  entityId: null,
+                  entityInternalId: null,
+                };
+            }
             const records = tx
               .all("sourceRecords")
               .filter(
@@ -286,6 +319,14 @@ export function createEntityRegistry(
             const own = mappings.filter((m) => m.sourceRecordId === record.id);
             const effective = effectiveMapping(own, asOf);
             const entity = effective && entities.get(effective.canonicalEntityId);
+            if (entity && !permittedIdentity(ctx, entity))
+              return {
+                sourceRecordId,
+                resolutionStatus: "RESTRICTED",
+                mappingStatus: null,
+                entityId: null,
+                entityInternalId: null,
+              };
             return {
               sourceRecordId,
               resolutionStatus: entity ? "RESOLVED" : "UNRESOLVED",
@@ -301,6 +342,7 @@ export function createEntityRegistry(
     getDashboardSummary: (options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "dashboard.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         return runtime.read(ctx, [...REGISTRY_STORES, "mappingEvents"], (tx): DashboardSummary => {
           const { entities, sources } = projectRegistry(tx, ctx, scope);
           const views = [...sources.values()];

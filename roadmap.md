@@ -20,3 +20,11 @@
 - [x] Add the internal Integration Playground with all five questions and invoice evidence.
 - [x] Verify actual mapping changes, migration, accounting rules and browser journeys.
 - [x] Updated implementation reference; acceptance criteria verified through 90 tests and twelve browser journey checks. Type-check and build passed; lint has 0 errors and 12 existing warnings. Commit without deploying.
+
+# Phase 2A.1
+
+- [x] K01: scope completeness, qualified native information and assessed subtotals.
+- [x] K02: delegated registry restrictions and sanitised enrichment identity.
+- [x] K03: historical open-deal effective intervals.
+- [x] T01–T18 plus contact completeness: 19 new tests; all 109 tests pass, 0 failed/0 skipped. Frozen install, type-check, lint and production build pass (12 existing lint warnings).
+- [x] FI-03/FI-04/FI-05: 10 Chromium checks pass across personas, limited visibility, exact boundary and outages; reference updated. Nothing deployed.

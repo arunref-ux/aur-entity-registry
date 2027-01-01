@@ -2,6 +2,7 @@ import type { ApiResponse, RequestOptions } from "./api";
 import type { SourceRecordProvider } from "./services";
 import type {
   BusinessScope,
+  ScopedInformation,
   Deal,
   IntelligenceInput,
   IntelligenceResult,
@@ -24,10 +25,13 @@ export interface TallyConnectorService extends SourceRecordProvider {
   getReceivables(input: FinancialQuery, options?: RequestOptions): Reply<Receivable[]>;
 }
 export interface DealsService {
-  getOpenDeals(input: NativeQuery, options?: RequestOptions): Reply<Deal[]>;
+  getOpenDeals(input: NativeQuery, options?: RequestOptions): Reply<ScopedInformation<Deal>>;
 }
 export interface ShopTalkService {
-  getInteractions(input: NativeQuery, options?: RequestOptions): Reply<Interaction[]>;
+  getInteractions(
+    input: NativeQuery,
+    options?: RequestOptions,
+  ): Reply<ScopedInformation<Interaction>>;
 }
 export interface SimulatedIntelligenceService {
   getScenarios(options?: RequestOptions): Reply<PlaygroundScenario[]>;
@@ -43,5 +47,5 @@ export interface FinancialBusinessContacts {
   getOrganisationContexts(
     input: NativeQuery,
     options?: RequestOptions,
-  ): Reply<OrganisationContext[]>;
+  ): Reply<ScopedInformation<OrganisationContext>>;
 }

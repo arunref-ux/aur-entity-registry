@@ -199,7 +199,7 @@ export interface ResolveInput {
 }
 export interface ResolveResult {
   sourceRecordId: string;
-  resolutionStatus: "RESOLVED" | "UNRESOLVED" | "NOT_FOUND";
+  resolutionStatus: "RESOLVED" | "UNRESOLVED" | "NOT_FOUND" | "RESTRICTED";
   mappingStatus: OperationalStatus | null;
   entityId: string | null;
   entityInternalId: string | null;
