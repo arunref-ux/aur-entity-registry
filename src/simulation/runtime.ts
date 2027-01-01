@@ -1,3 +1,5 @@
+import { workforceUserId } from "./seed/workforce";
+import { within, type WorkforcePersona, type WorkforceCondition } from "@/domain/workforce";
 import { ApiError, type ApiResponse, type CallContext, type RequestOptions } from "@/contracts/api";
 import type { BusinessPersona, PlaygroundCondition } from "@/domain/financial";
 import { businessUserId, DEMO_TENANTS } from "./seed/financial";
@@ -110,6 +112,60 @@ export class SimulationRuntime {
     return { upstream: ctx };
   }
 
+  /** Workforce scope is issued from Access Control grants, never from caller-supplied IDs. */
+  async workforceDemonstration(
+    actor: CallContext,
+    tenantId: string,
+    persona: WorkforcePersona,
+    now: string,
+    condition: WorkforceCondition,
+  ): Promise<RequestOptions> {
+    if (!this.issued.has(actor)) throw new ApiError("ACCESS_DENIED", "Unknown execution context.");
+    const workforce = await this.read(actor, ["users", "workforceGrants"], (tx) => {
+      if (
+        actor.demonstration ||
+        tx.get("users", actor.userId)?.role !== "INTERNAL_DEVELOPER" ||
+        !DEMO_TENANTS.includes(tenantId)
+      )
+        throw new ApiError(
+          "ACCESS_DENIED",
+          "Only the internal developer can operate controlled demonstrations.",
+        );
+      const userId = workforceUserId(persona);
+      if (!tx.get("users", userId))
+        throw new ApiError("ACCESS_DENIED", "Unknown synthetic persona.");
+      const grant = tx
+        .all("workforceGrants")
+        .find(
+          (g) =>
+            g.tenantId === tenantId &&
+            g.userId === userId &&
+            within(now, g.validFrom, g.validUntil),
+        );
+      return {
+        memberIds: grant?.memberIds ?? [],
+        externalKeys: grant?.externalKeys ?? [],
+        managerId: grant?.managerId ?? null,
+        ...(grant?.memberIds === null ? { memberIds: null } : {}),
+        ...(grant?.externalKeys === null ? { externalKeys: null } : {}),
+      };
+    });
+    const ctx: CallContext = Object.freeze({
+      tenantId,
+      userId: workforceUserId(persona),
+      now,
+      epoch: actor.epoch,
+      correlationId: actor.correlationId,
+      demonstration: Object.freeze({
+        condition,
+        organisationIds: [],
+        workforce: Object.freeze(workforce),
+      }),
+    });
+    this.issued.add(ctx);
+    return { upstream: ctx };
+  }
+
   state(): Promise<SimulationState> {
     return this.driver.read(["simulation"], readState);
   }
@@ -133,7 +189,15 @@ export class SimulationRuntime {
   }
 
   async assertAvailable(
-    target: OutageTarget | "TALLY" | "SHOPTALK" | "DEALS" | "ENTITY_REGISTRY",
+    target:
+      | OutageTarget
+      | "TALLY"
+      | "SHOPTALK"
+      | "DEALS"
+      | "ENTITY_REGISTRY"
+      | "ATTENDANCE_LEAVE"
+      | "LEAVE"
+      | "TASKS_CALENDAR",
     ctx?: CallContext,
   ): Promise<void> {
     const state = await this.state();
@@ -141,7 +205,15 @@ export class SimulationRuntime {
       target === "ACCESS_CONTROL" || target === "ESSL" || target === "TEAM_MANAGEMENT"
         ? state.outages[target]
         : false;
-    if (!globalDown && ctx?.demonstration?.condition !== target) return;
+    if (
+      !globalDown &&
+      ctx?.demonstration?.condition !== target &&
+      !(
+        ctx?.demonstration?.condition === "NATIVE_ONLY" &&
+        ["ESSL", "ENTITY_REGISTRY"].includes(target)
+      )
+    )
+      return;
     if (target === "ACCESS_CONTROL")
       throw new ApiError(
         "ACCESS_CONTROL_UNAVAILABLE",

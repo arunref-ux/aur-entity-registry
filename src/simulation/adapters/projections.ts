@@ -1,3 +1,4 @@
+import { externalKey } from "@/domain/workforce";
 import type { CallContext } from "@/contracts/api";
 import type {
   EntityView,
@@ -49,7 +50,7 @@ function group<T>(rows: T[], key: (row: T) => string): Map<string, T[]> {
  */
 export function projectRegistry(
   tx: ReadTx,
-  ctx: Pick<CallContext, "tenantId" | "now">,
+  ctx: Pick<CallContext, "tenantId" | "now" | "demonstration">,
   scope: InstanceScope,
 ): RegistryProjection {
   const own = <T extends { tenantId: string }>(rows: T[]) =>
@@ -67,7 +68,20 @@ export function projectRegistry(
         down(i.provider) ? { ...i, connectionStatus: "UNAVAILABLE" as const } : i,
       ]),
   );
-  const records = own(tx.all("sourceRecords")).filter((r) => instances.has(r.sourceInstanceId));
+  const workforce = ctx.demonstration?.workforce;
+  const records = own(tx.all("sourceRecords")).filter((r) => {
+    if (!instances.has(r.sourceInstanceId)) return false;
+    if (!workforce) return true;
+    if (r.sourceObjectType === "TEAM_MEMBER")
+      return workforce.memberIds === null || workforce.memberIds.includes(r.sourceRecordId);
+    return (
+      r.sourceObjectType === "EMPLOYEE" &&
+      (workforce.externalKeys === null ||
+        workforce.externalKeys.includes(
+          externalKey(r.sourceInstanceId, r.namespace, r.sourceRecordId),
+        ))
+    );
+  });
   const recordIds = new Set(records.map((r) => r.id));
   const mappings = own(tx.all("mappings")).filter((m) => recordIds.has(m.sourceRecordId));
   const byEntity = group(mappings, (m) => m.canonicalEntityId);
@@ -75,6 +89,15 @@ export function projectRegistry(
 
   const entities = new Map<string, EntityView>();
   for (const entity of own(tx.all("entities"))) {
+    if (workforce) {
+      const ref = entity.masterSourceReference;
+      if (
+        !ref ||
+        ref.sourceObjectType !== "TEAM_MEMBER" ||
+        (workforce.memberIds !== null && !workforce.memberIds.includes(ref.sourceRecordId))
+      )
+        continue;
+    }
     const entityType = typeById.get(entity.entityTypeId);
     if (!entityType) continue;
     const linked = byEntity.get(entity.id) ?? [];

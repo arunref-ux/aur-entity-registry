@@ -1,3 +1,4 @@
+import { externalKey } from "@/domain/workforce";
 import { ApiError, type CallContext } from "@/contracts/api";
 import type {
   AccessControlService,
@@ -19,6 +20,15 @@ import { countStatuses, projectRegistry, REGISTRY_STORES } from "./projections";
 
 /** Delegated business identity scope is independent of source-ledger access. */
 function permittedIdentity(ctx: CallContext, entity: CanonicalEntity): boolean {
+  const workforce = ctx.demonstration?.workforce;
+  if (workforce) {
+    const ref = entity.masterSourceReference;
+    return (
+      !!ref &&
+      ref.sourceObjectType === "TEAM_MEMBER" &&
+      (workforce.memberIds === null || workforce.memberIds.includes(ref.sourceRecordId))
+    );
+  }
   const ids = ctx.demonstration?.organisationIds;
   if (ids === undefined || ids === null) return true;
   const ref = entity.masterSourceReference;
@@ -270,7 +280,22 @@ export function createEntityRegistry(
           const mappings = tx.all("mappings").filter((m) => m.tenantId === ctx.tenantId);
           const entities = new Map(tx.all("entities").map((e) => [e.id, e]));
           const results = input.sourceRecordIds.map((sourceRecordId): ResolveResult => {
-            if (ctx.demonstration) {
+            if (ctx.demonstration?.workforce) {
+              const keys = ctx.demonstration.workforce.externalKeys;
+              if (
+                input.sourceObjectType !== "EMPLOYEE" ||
+                !input.namespace ||
+                (keys !== null &&
+                  !keys.includes(externalKey(instance.id, input.namespace, sourceRecordId)))
+              )
+                return {
+                  sourceRecordId,
+                  resolutionStatus: "RESTRICTED",
+                  mappingStatus: null,
+                  entityId: null,
+                  entityInternalId: null,
+                };
+            } else if (ctx.demonstration) {
               const allowed = tx
                 .all("accountAssignments")
                 .filter(
@@ -319,6 +344,14 @@ export function createEntityRegistry(
             const own = mappings.filter((m) => m.sourceRecordId === record.id);
             const effective = effectiveMapping(own, asOf);
             const entity = effective && entities.get(effective.canonicalEntityId);
+            if (entity && ctx.demonstration?.workforce && entity.verificationStatus !== "VERIFIED")
+              return {
+                sourceRecordId,
+                resolutionStatus: "UNRESOLVED",
+                mappingStatus: operationalStatus(own, asOf),
+                entityId: null,
+                entityInternalId: null,
+              };
             if (entity && !permittedIdentity(ctx, entity))
               return {
                 sourceRecordId,

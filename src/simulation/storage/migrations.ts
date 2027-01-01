@@ -1,3 +1,4 @@
+import { appendWorkforceDemo } from "../seed/workforce";
 import { appendFinancialDemo } from "../seed/financial";
 import type { Dataset, StoreName } from "./schema";
 import { STORE_NAMES } from "./schema";
@@ -23,6 +24,12 @@ export const MIGRATIONS: Migration[] = [
     description:
       "Phase 2A additive Tally, native financial demonstration and controlled business personas; preserve existing decisions.",
     migrate: appendFinancialDemo,
+  },
+  {
+    to: 4,
+    description:
+      "Phase 2B additive workforce application records and scoped personas; preserve saved identities and decisions.",
+    migrate: appendWorkforceDemo,
   },
 ];
 

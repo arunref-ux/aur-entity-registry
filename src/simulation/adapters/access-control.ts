@@ -5,6 +5,16 @@ import type { SimulationRuntime } from "../runtime";
 
 export function createAccessControl(runtime: SimulationRuntime): AccessControlService {
   const access: AccessControlService = {
+    getWorkforceScope: (input, options) =>
+      runtime.call(options, async (ctx, downstream) => {
+        await authorise(access, "workforce.view", downstream);
+        if (!ctx.demonstration?.workforce || input.asOf !== ctx.now)
+          throw new ApiError(
+            "ACCESS_DENIED",
+            "Workforce services require a controlled common reporting instant.",
+          );
+        return ctx.demonstration.workforce;
+      }),
     getBusinessScope: (input, options) =>
       runtime.call(options, async (ctx, downstream) => {
         await authorise(access, "finance.view", downstream);

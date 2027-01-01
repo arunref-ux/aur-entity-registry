@@ -1,4 +1,14 @@
 import type {
+  WorkforceEmployment,
+  WorkforceGrant,
+  WorkforceSchedule,
+  WorkforceLeave,
+  WorkforceException,
+  WorkforceTask,
+  AttendancePunch,
+  AttendanceCoverage,
+} from "@/domain/workforce";
+import type {
   AccountAssignment,
   ContactRelationship,
   Deal,
@@ -29,6 +39,14 @@ export interface StorageMeta {
 
 /** One collection per owning application. Adapters touch only the collections they own. */
 export interface StoreRecords {
+  workforceEmployment: WorkforceEmployment;
+  workforceGrants: WorkforceGrant;
+  workforceSchedules: WorkforceSchedule;
+  workforceLeaves: WorkforceLeave;
+  workforceExceptions: WorkforceException;
+  workforceTasks: WorkforceTask;
+  attendancePunches: AttendancePunch;
+  attendanceCoverage: AttendanceCoverage;
   tallyLedgers: TallyLedger;
   invoices: Invoice;
   deals: Deal;
@@ -56,6 +74,14 @@ export interface StoreRecords {
 export type StoreName = keyof StoreRecords;
 
 export const STORE_NAMES: StoreName[] = [
+  "workforceEmployment",
+  "workforceGrants",
+  "workforceSchedules",
+  "workforceLeaves",
+  "workforceExceptions",
+  "workforceTasks",
+  "attendancePunches",
+  "attendanceCoverage",
   "tallyLedgers",
   "invoices",
   "deals",

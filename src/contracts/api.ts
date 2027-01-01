@@ -57,7 +57,10 @@ export interface CallContext {
   readonly correlationId: string;
   /** Issued only for controlled, read-only synthetic business execution. */
   readonly demonstration?: {
-    readonly condition: import("@/domain/financial").PlaygroundCondition;
+    readonly condition:
+      | import("@/domain/financial").PlaygroundCondition
+      | import("@/domain/workforce").WorkforceCondition;
+    readonly workforce?: import("@/domain/workforce").WorkforceScope;
     readonly organisationIds: readonly string[] | null;
   };
 }

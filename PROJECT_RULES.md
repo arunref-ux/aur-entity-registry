@@ -4,7 +4,7 @@ Read this before starting any later phase.
 
 ## Scope
 
-- Through Phase 2A.1 only. Add no placeholder pages for later phases.
+- Through Phase 2B only. Add no placeholder pages for later phases.
 - Entity Registry owns canonical identities, mappings, verification and mapping history. Employment, contacts, connector data, permissions and documentation stay with their own applications.
 - The backend is simulated in the browser. Do not add a cloud backend, database or authentication service. Production uses FastAPI and PostgreSQL, built separately.
 

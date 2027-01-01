@@ -39,3 +39,5 @@ use the editor.
 
 - Phase 2A financial consumers use application contracts, with accounting isolated in Tally and composition in the simulated intelligence adapter, so production adapters remain independently replaceable.
 - Synthetic business delegation is issued by SimulationRuntime only after internal playground authorisation and is read-only and epoch-bound, so developer access never grants ordinary tenant operations.
+
+- Phase 2B workforce composition consumes independently authorised application contracts; effective employment/reporting remain in Team Management, schedules/leave/exceptions in Attendance & Leave, tasks in Tasks & Calendar, and punches/coverage in eSSL, so the reference stays replaceable without a duplicate identity engine.

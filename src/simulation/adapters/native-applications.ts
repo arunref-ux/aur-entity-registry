@@ -1,3 +1,4 @@
+import { createWorkforceTeam, createWorkforceEssl } from "./workforce-applications";
 import { createFinancialContacts } from "./financial-applications";
 import { ApiError, type CallContext, type RequestOptions } from "@/contracts/api";
 import type {
@@ -137,12 +138,15 @@ export function createTeamManagement(
   };
   const loadPermitted = async (ctx: CallContext, downstream: RequestOptions) => {
     const scope = await authorise(access, "entity.view", downstream);
+    if (ctx.demonstration?.workforce)
+      throw new ApiError("ACCESS_DENIED", "Use the scoped workforce employment operation.");
     const instanceId = await nativeInstance(runtime, ctx, "TEAM_MANAGEMENT");
     if (!inScope(scope, instanceId))
       throw new ApiError("ACCESS_DENIED", "Team Management is outside your permitted scope.");
     return load(ctx);
   };
   return {
+    ...createWorkforceTeam(runtime, access),
     ...sourceProvider("TEAM_MANAGEMENT", runtime, access, async (ctx) => {
       const members = await load(ctx);
       const names = new Map(members.map((m) => [m.membershipId, m.name]));
@@ -190,6 +194,8 @@ export function createBusinessContacts(
     );
   const loadPermitted = async (ctx: CallContext, downstream: RequestOptions) => {
     const scope = await authorise(access, "entity.view", downstream);
+    if (ctx.demonstration?.workforce)
+      throw new ApiError("ACCESS_DENIED", "Business Contacts is outside workforce scope.");
     if (!inScope(scope, await nativeInstance(runtime, ctx, "BUSINESS_CONTACTS")))
       throw new ApiError("ACCESS_DENIED", "Business Contacts is outside your permitted scope.");
     return load(ctx);
@@ -245,6 +251,7 @@ export function createEsslConnector(
     );
   };
   return {
+    ...createWorkforceEssl(runtime, access),
     ...sourceProvider(
       "ESSL",
       runtime,

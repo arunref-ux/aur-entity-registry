@@ -16,6 +16,13 @@ export const PERMISSIONS = [
   "reference.view",
   "simulation.configure",
   "playground.view",
+  "workforce.view",
+  "workforce.team",
+  "workforce.punches",
+  "workforce.schedule",
+  "workforce.leave",
+  "workforce.exceptions",
+  "workforce.tasks",
   "finance.view",
   "finance.contacts",
   "finance.deals",
@@ -29,6 +36,8 @@ export type RoleCode =
   | "VIEWER"
   | "CIA_SPECIALIST"
   | "INTERNAL_DEVELOPER"
+  | "WORKFORCE_MANAGER"
+  | "WORKFORCE_EMPLOYEE"
   | "BUSINESS_OWNER"
   | "ACCOUNTANT"
   | "SALES_MANAGER";
@@ -61,7 +70,36 @@ export const ROLE_PERMISSIONS: Record<RoleCode, readonly Permission[]> = {
     "simulation.configure",
     "playground.view",
   ],
+  WORKFORCE_MANAGER: [
+    "entity.view",
+    "mapping.view",
+    "workforce.view",
+    "workforce.team",
+    "workforce.punches",
+    "workforce.schedule",
+    "workforce.leave",
+    "workforce.exceptions",
+    "workforce.tasks",
+  ],
+  WORKFORCE_EMPLOYEE: [
+    "entity.view",
+    "mapping.view",
+    "workforce.view",
+    "workforce.team",
+    "workforce.punches",
+    "workforce.schedule",
+    "workforce.leave",
+    "workforce.exceptions",
+    "workforce.tasks",
+  ],
   BUSINESS_OWNER: [
+    "workforce.view",
+    "workforce.team",
+    "workforce.punches",
+    "workforce.schedule",
+    "workforce.leave",
+    "workforce.exceptions",
+    "workforce.tasks",
     "entity.view",
     "mapping.view",
     "finance.view",

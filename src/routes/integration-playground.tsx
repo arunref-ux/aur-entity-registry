@@ -1,4 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { WorkforcePlayground } from "@/components/playground/workforce-playground";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { FlaskConical, Play, RotateCcw, ShieldCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -41,6 +42,7 @@ const PERSONAS: { value: BusinessPersona; label: string }[] = [
 ];
 export const Route = createFileRoute("/integration-playground")({
   validateSearch: z.object({
+    tab: z.string().optional(),
     tenant: text,
     persona: text,
     company: text,
@@ -52,15 +54,48 @@ export const Route = createFileRoute("/integration-playground")({
   head: () =>
     pageHead(
       "Integration Playground",
-      "Explore verified identity mappings and authorised financial intelligence using synthetic data.",
+      "Explore verified identity mappings and authorised financial and workforce intelligence using synthetic data.",
     ),
   component: PlaygroundRoute,
 });
 function PlaygroundRoute() {
   const search = Route.useSearch();
+  const { snapshot } = useSimulation();
   return (
     <RequirePermission permission="playground.view">
-      <PlaygroundPage key={JSON.stringify(search)} />
+      <nav aria-label="Intelligence tabs" className="mb-4 flex gap-2 border-b border-border pb-3">
+        <Link
+          to="/integration-playground"
+          search={(prev) => ({
+            ...prev,
+            tab: "financial",
+            persona: "",
+            question: "",
+            condition: "",
+          })}
+          className={`rounded px-3 py-2 text-sm font-medium ${search.tab !== "workforce" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+        >
+          Financial Intelligence
+        </Link>
+        <Link
+          to="/integration-playground"
+          search={(prev) => ({
+            ...prev,
+            tab: "workforce",
+            persona: "",
+            question: "",
+            condition: "",
+          })}
+          className={`rounded px-3 py-2 text-sm font-medium ${search.tab === "workforce" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+        >
+          Workforce Intelligence
+        </Link>
+      </nav>
+      {search.tab === "workforce" ? (
+        <WorkforcePlayground key={`${snapshot.state.epoch}:${JSON.stringify(search)}`} />
+      ) : (
+        <PlaygroundPage key={`${snapshot.state.epoch}:${JSON.stringify(search)}`} />
+      )}
     </RequirePermission>
   );
 }

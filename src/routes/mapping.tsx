@@ -202,7 +202,7 @@ function MappingPage() {
           )
         }
       />
-      {search.playground === "financial" && (
+      {["financial", "workforce"].includes(search.playground) && (
         <Panel className="mb-3 p-3">
           <p className="mb-2 text-xs">
             Operational mapping changes use the existing Tenant Administrator permissions, not
@@ -215,7 +215,11 @@ function MappingPage() {
               await apply((s) => s.switchContext({ userId: "user-developer" }));
               await navigate({
                 to: "/integration-playground",
-                search: { tenant: snapshot.state.tenantId, asOf: snapshot.state.now },
+                search: {
+                  tenant: snapshot.state.tenantId,
+                  asOf: snapshot.state.now,
+                  tab: search.playground,
+                },
               });
             }}
           >

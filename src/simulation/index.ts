@@ -1,3 +1,5 @@
+import { createAttendanceLeave, createTasksCalendar } from "./adapters/workforce-applications";
+import { createWorkforceIntelligence } from "./adapters/workforce-intelligence";
 import { createTally, createDeals, createShopTalk } from "./adapters/financial-applications";
 import { createIntelligence } from "./adapters/intelligence";
 import type { Services } from "@/contracts/services";
@@ -50,7 +52,19 @@ export async function createSimulatedServices(driver: StorageDriver): Promise<Se
     ESSL: essl,
   };
   const entityRegistry = createEntityRegistry(runtime, accessControl, providers);
+  const attendanceLeave = createAttendanceLeave(runtime, accessControl);
+  const tasksCalendar = createTasksCalendar(runtime, accessControl);
   return {
+    attendanceLeave,
+    tasksCalendar,
+    workforceIntelligence: createWorkforceIntelligence(runtime, {
+      accessControl,
+      teamManagement,
+      essl,
+      entityRegistry,
+      attendanceLeave,
+      tasksCalendar,
+    }),
     tally,
     deals,
     shopTalk,

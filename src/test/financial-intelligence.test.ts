@@ -553,7 +553,7 @@ describe("Persistent additive migration", () => {
       ),
     );
     await driver.mutate(STORE_NAMES, (tx) => writeDataset(tx, dataset, 2));
-    expect(await initialiseStorage(driver, createDemoDataset)).toBe(3);
+    expect(await initialiseStorage(driver, createDemoDataset)).toBe(4);
     expect(
       await driver.read(["entities", "mappings", "mappingEvents"], (tx) =>
         [

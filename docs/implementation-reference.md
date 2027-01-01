@@ -1,4 +1,4 @@
-# Entity Registry v1.0 — Phase 2A.1
+# Entity Registry v1.0 — Phase 2B
 
 Internal implementation reference for Aurumi developers, testers and documentation writers. This is not published product documentation; Doc Studio owns that.
 
@@ -10,9 +10,9 @@ Entity Registry primarily associates independently maintained external identitie
 
 Included: dashboard, entities, source records, entity mapping, mapping history, entity types, this reference and simulation settings.
 
-Phase 2A adds the internal Financial Intelligence Integration Playground described below.
+Phase 2A adds Financial Intelligence; Phase 2B extends that same internal Integration Playground with Workforce Intelligence.
 
-Excluded: an advanced reconciliation engine, attendance intelligence, AI matching, a graph database or visual graph, an ontology editor, live integrations, LLM calls and production authentication.
+Excluded: an advanced reconciliation engine, a full attendance management engine, AI matching, a graph database or visual graph, an ontology editor, live integrations, LLM calls and production authentication.
 
 ## 3. Architecture
 
@@ -210,6 +210,12 @@ PostgreSQL should enforce non-overlapping verified windows with an exclusion con
 
 ## 12. Release Changes
 
+### Entity Registry v1.0 — Phase 2B
+
+- Added WI-01–WI-05 to the existing Integration Playground with independent workforce scope, effective external resolution, native leave/task interoperability and authorised evidence coverage.
+- Added schema v4 / IndexedDB structure v3 without resetting earlier identities, mappings or audit history. See sections 15–16 for contracts, scenarios and limitations.
+- Preserved financial intelligence and earlier acceptance coverage. No deployment or subsequent phase.
+
 ### Entity Registry v1.0 — Phase 2A.1
 
 - K01: application contracts return an explicit COMPLETE/LIMITED applicable information scope based on entitlements, never on hidden-record existence. FI-03/FI-04 retain unassessed groups and exclude them from confirmed-match subtotals. Interaction dates and partial contact/deal results are accurately qualified.
@@ -349,3 +355,75 @@ Historical Deals includes a known interval only when openedAt <= asOf < closedAt
 ### Production replacement boundaries
 
 Keep HTTP implementations behind the same typed contracts and swap them at the composition root. Production engineering independently implements FastAPI/PostgreSQL, authoritative provider reads, authenticated business context forwarding, explicit entitlements, exact complete source keys, as-of allocations and effective mappings. Doc Studio remains the authoritative guide/help publication platform. The existing protected Markdown download remains the internal reference mechanism. This is a synthetic engineering reference, not production-ready software, and was not deployed.
+
+## 15. Phase 2B Release Changes
+
+- Added Workforce Intelligence as a URL-backed tab in the existing Integration Playground; no new navigation module.
+- Reused Access Control, SimulationRuntime, Team Management, eSSL and Entity Registry. Added only Attendance & Leave, Tasks & Calendar and the targeted workforce composition adapter.
+- Added schema v4 (IndexedDB structure v3): independently owned employment validity, scope grants, schedules, leave, exceptions, tasks, punches and coverage. Migration and fresh seed append business records without replacing canonical identities, external source records, mappings or audit history. Reset Demo Data includes these records.
+- Added workforce permissions and two controlled personas. Business Owner and Accountant reuse the financial personas. Ordinary operational access is not granted to the internal developer.
+- Questions read actual service responses. No hardcoded answers, runtime name matching, production integrations or model calls.
+- Existing Phase 1/2A/2A.1 rules, financial baselines and regression tests remain in place. No deployment or subsequent phase.
+
+## 16. Workforce Intelligence Reference
+
+### Application ownership and contracts
+
+| Owner                          | Contract / operation                                | Data                                                                                            |
+| ------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Access Control                 | `getWorkforceScope`                                 | Effective authorised member IDs, external keys and manager context                              |
+| Team Management                | `getWorkforceMembers`                               | Names, departments, effective employment and permitted reporting relationships                  |
+| eSSL                           | `getPunches`                                        | Day-to-reporting-instant punches, external identity roster and synchronisation coverage windows |
+| Attendance & Leave             | `getSchedules`, `getApprovedLeave`, `getExceptions` | Working shifts/grace, approved indicator only, approved off-site intervals                      |
+| Tasks & Calendar               | `getTasks`                                          | Incomplete critical tasks due on the tenant-local reporting date                                |
+| Entity Registry                | Existing `resolve`, `getEntity`                     | Verified effective external association and immutable native Team Member reference              |
+| Simulated intelligence adapter | `workforceIntelligence.run`                         | Targeted WI-01–WI-05 composition and sanitised actual-service execution trace                   |
+
+Workforce contracts are in `src/contracts/workforce.ts`; business models and pure interval helpers in `src/domain/workforce.ts`. Production adapters remain independently replaceable through the existing composition root. The UI never imports simulation code.
+
+### Controlled personas
+
+- Business Owner: organisation-wide workforce permissions and applicable employee scope.
+- Workforce Manager: Harish Bhat (TM-272) at Sunrise, Thomas Mathew (TM-102) at Coastal. A static Access Control grant bounds member visibility independently of the effective reporting relationship. Karthika Nair (TM-293) is intentionally excluded even though she reports to the Sunrise manager. WI-05 filters current direct reports inside Team Management after authorisation.
+- Workforce Employee: Priya Sharma (TM-288) at Sunrise, Lakshmi Menon (TM-101) at Coastal, self-only grant.
+- Accountant: no workforce permissions; protected result withheld.
+
+Each participating service obtains its own permission and scope before reading records. Synthetic grants are read-only and epoch-bound; callers cannot forge a runtime context. Access Control failure fails closed before protected reads. General Team Management / Business Contacts reads are refused under workforce delegation to prevent bypassing the scoped operations.
+
+External visibility is separately granted using the full instance/namespace/object-type/record key. No hidden punch is counted or traced. A restricted native identity is never returned as a display name, identifier or group. Limited-scope unresolved evidence is neutral; it does not expose hidden mapping candidates. Approved leave indicators are independent of confidential leave details; the reason field is never returned by this contract.
+
+### Reporting and evidence rules
+
+The reporting instant is forwarded unchanged through each application; Entity Registry explicitly resolves each punch at that punch's timestamp. Timezone is Asia/Kolkata for both existing tenants. Employment, reporting-grant and exception intervals include their start and exclude their end. Leave is a date-only interval `[fromDate, untilDate)`; task due dates and schedules use the local date. Punches later than the reporting instant are excluded. Daily work shifts are intentionally simple: shift start plus configured grace determines missing-check-in eligibility, including elapsed shifts on that reporting date; weekly offs and shifts not yet started are excluded.
+
+Positive evidence: earliest verified qualifying IN punch per effective authorised member; multiple punches count once. A later deactivation or reassignment preserves earlier punch attribution through the existing effective-dated mapping service.
+
+Negative evidence requires a working eligible schedule, complete applicable source coverage from local midnight through the reporting instant, a verified external roster association for that employee, and no potentially relevant unresolved punch. Unresolved punches conservatively prevent negatives for schedules using the same source, without attributing the punch to a candidate. Restricted/unavailable identity evidence remains unassessed. WI-03 additionally requires available authorised leave and exception evidence; approved explanations are shown separately, not counted as unexplained missing check-ins. No row labels an employee absent solely because no punch exists.
+
+Trace steps are actual outer participating-service calls with measured durations, authorised result counts and neutral summaries. Failed/restricted calls contain no raw service response. Context changes, Clear Results and tab/persona/tenant/reporting changes discard completed or late responses.
+
+### Seeded demonstration: 30 December 2026, 10:00 am IST, Sunrise
+
+The data below describes records, not hardcoded result constants. Existing saved mapping decisions can change applicable outcomes.
+
+| Question | Fresh demonstration result                                                                                                                                                                                                                                                          |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WI-01    | Priya Sharma at 09:05 and Lata Pillai at 09:10; three unresolved punches shown separately (suggested 00872, conflicting 00874, unmapped 00875). Multiple Priya punches count once. Inactive Deepak and Imran's future punch are not counted.                                        |
+| WI-02    | Mohammed Irfan and Farah Khan have missing check-ins with complete annexe/verified roster evidence. Main-office missing checks are unassessed while relevant identities remain unresolved. Imran's 14:00 shift and Sunita's weekly off are excluded. This is not confirmed absence. |
+| WI-03    | Mohammed's approved leave and Farah's approved off-site explanation are displayed separately; unresolved main-office cases stay unassessed. No unsupported unexplained absence.                                                                                                     |
+| WI-04    | Mohammed Irfan: approved leave and incomplete critical kitchen safety task due today. Works with both eSSL and Registry unavailable, and calls neither.                                                                                                                             |
+| WI-05    | Only permitted direct reports; annexe missing check-ins can be assessed, main-office incomplete evidence stays unassessed. No Karthika or employees reporting to other managers.                                                                                                    |
+
+Other simulated records include different reporting managers, inactive employment, a future shift, a weekly off and timestamp coverage windows. Coastal reuses its existing identities and eSSL instance, with corresponding minimal native records. Coverage is deliberately limited to midnight–10:00 am on 30 December; another date/time or stale/unavailable conditions may yield partial/unassessed results rather than fabricated data.
+
+### Mapping impact walkthrough
+
+1. Open Engineering → Integration Playground → Workforce Intelligence. Select Sunrise, Business Owner, 30 December 2026 at 10:00 am, WI-01, Normal operation; Run Question.
+2. In Unresolved External Evidence, choose Review 00872 mapping. The existing operational workflow switches to Tenant Administrator, not a privileged developer context.
+3. Compare Ramesh Kumar / TM-287; review evidence, provide a reason and set Effective from to 30 December 2026 at 09:00 am (before the 09:02 punch). Confirm Mapping.
+4. Return to Integration Playground as Internal Developer, select Workforce Intelligence / WI-01 and run again. Ramesh now has a verified 09:02 check-in. A mapping beginning after the punch does not retroactively establish that check-in.
+5. Historical verification can be inspected with the existing mapping/history workflow; questions themselves write no mappings or successful audit events.
+
+### MVP limitations
+
+Browser-only synthetic persistence and simulated permissions, not a production security boundary. No cross-device/multi-user synchronisation. No full shifts, punch pairing, payroll, corrections, leave workflows, scoring, predictive models, notifications or configurable rules engine. Source-level unresolved evidence is intentionally conservative; no inference of which employee owns an unverified punch. Source coverage and permission grants are fixed synthetic business records, not live eSSL synchronisation. No real APIs, LLM or cloud services.

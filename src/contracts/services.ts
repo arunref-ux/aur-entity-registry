@@ -1,4 +1,12 @@
 import type {
+  WorkforceAccessControl,
+  WorkforceTeamManagement,
+  WorkforceEssl,
+  AttendanceLeaveService,
+  TasksCalendarService,
+  WorkforceIntelligenceService,
+} from "./workforce";
+import type {
   DealsService,
   FinancialAccessControl,
   FinancialBusinessContacts,
@@ -257,7 +265,7 @@ export interface SourceRecordProvider {
   readLiveMany(records: SourceRecord[], options: RequestOptions): Reply<Map<string, NativeDetails>>;
 }
 
-export interface TeamManagementService extends SourceRecordProvider {
+export interface TeamManagementService extends SourceRecordProvider, WorkforceTeamManagement {
   listTeamMembers(options?: RequestOptions): Reply<TeamMember[]>;
   getTeamMember(membershipId: string, options?: RequestOptions): Reply<TeamMember>;
 }
@@ -265,11 +273,11 @@ export interface BusinessContactsService extends SourceRecordProvider, Financial
   listContacts(options?: RequestOptions): Reply<BusinessContact[]>;
   getContact(contactCode: string, options?: RequestOptions): Reply<BusinessContact>;
 }
-export interface ESSLConnectorService extends SourceRecordProvider {
+export interface ESSLConnectorService extends SourceRecordProvider, WorkforceEssl {
   listEmployees(sourceInstanceId: string, options?: RequestOptions): Reply<EsslEmployee[]>;
 }
 
-export interface AccessControlService extends FinancialAccessControl {
+export interface AccessControlService extends FinancialAccessControl, WorkforceAccessControl {
   evaluate(input: { permission: Permission }, options?: RequestOptions): Reply<AccessDecision>;
   getEffectivePermissions(options?: RequestOptions): Reply<Permission[]>;
 }
@@ -318,6 +326,9 @@ export interface SimulationControlService {
 }
 
 export interface Services {
+  workforceIntelligence: WorkforceIntelligenceService;
+  attendanceLeave: AttendanceLeaveService;
+  tasksCalendar: TasksCalendarService;
   tally: TallyConnectorService;
   deals: DealsService;
   shopTalk: ShopTalkService;

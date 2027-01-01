@@ -310,3 +310,78 @@ describe("Playground result isolation", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("Workforce result context isolation", () => {
+  it("W16 completed workforce results clear on persona, date, tenant and tab changes", async () => {
+    await api.simulation.switchContext({ userId: "user-developer" });
+    const router = await open("/integration-playground?tab=workforce");
+    const execute = async () => {
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Run Question" })).toBeEnabled(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Run Question" }));
+      await screen.findByText("Priya Sharma");
+    };
+    await execute();
+    for (const patch of [
+      { persona: "WORKFORCE_EMPLOYEE" },
+      { asOf: "2026-12-30T09:10:00+05:30" },
+    ]) {
+      await act(async () => {
+        await router.navigate({
+          to: "/integration-playground",
+          search: { tab: "workforce", ...patch },
+        });
+      });
+      expect(screen.queryByText("Priya Sharma")).not.toBeInTheDocument();
+      await execute();
+    }
+    await act(async () => {
+      await router.navigate({
+        to: "/integration-playground",
+        search: { tab: "workforce", tenant: COASTAL },
+      });
+    });
+    expect(screen.queryByText("Priya Sharma")).not.toBeInTheDocument();
+    await act(async () => {
+      await router.navigate({ to: "/integration-playground", search: { tab: "financial" } });
+    });
+    expect(screen.queryByRole("region", { name: "Supporting Records" })).not.toBeInTheDocument();
+  });
+  it("W16 in-flight workforce response cannot return after Clear Results or reporting-date changes", async () => {
+    await api.simulation.switchContext({ userId: "user-developer" });
+    const data = await api.workforceIntelligence.run({
+      tenantId: "tenant-sunrise",
+      persona: "BUSINESS_OWNER",
+      asOf: "2026-12-30T10:00:00+05:30",
+      questionId: "WI-01",
+      condition: "NORMAL",
+    });
+    let finish!: (value: typeof data) => void;
+    vi.spyOn(api.workforceIntelligence, "run").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const router = await open("/integration-playground?tab=workforce");
+    await screen.findByRole("button", { name: "Run Question" });
+    fireEvent.click(screen.getByRole("button", { name: "Run Question" }));
+    await screen.findByRole("button", { name: "Running Question…" });
+    fireEvent.click(screen.getByRole("button", { name: "Clear Results" }));
+    await act(async () => {
+      finish(data);
+    });
+    expect(screen.queryByText("Priya Sharma")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Run Question" }));
+    await screen.findByRole("button", { name: "Running Question…" });
+    await act(async () => {
+      await router.navigate({
+        to: "/integration-playground",
+        search: { tab: "workforce", asOf: "2026-12-31T10:00:00+05:30" },
+      });
+      finish(data);
+    });
+    expect(screen.queryByText("Priya Sharma")).not.toBeInTheDocument();
+  });
+});

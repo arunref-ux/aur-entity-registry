@@ -1,3 +1,4 @@
+import { appendWorkforceDemo } from "./workforce";
 import { appendFinancialDemo } from "./financial";
 import { SnapshotTx } from "../storage/transaction";
 import type { StoreName } from "../storage/schema";
@@ -557,6 +558,14 @@ export function createDemoDataset(): Dataset {
     }),
   ];
   const dataset: Dataset = {
+    workforceEmployment: [],
+    workforceGrants: [],
+    workforceSchedules: [],
+    workforceLeaves: [],
+    workforceExceptions: [],
+    workforceTasks: [],
+    attendancePunches: [],
+    attendanceCoverage: [],
     tallyLedgers: [],
     invoices: [],
     deals: [],
@@ -591,5 +600,6 @@ export function createDemoDataset(): Dataset {
     esslEmployees: tenants.flatMap((t) => t.employees),
   };
   appendFinancialDemo(new SnapshotTx(new Map(Object.entries(dataset) as [StoreName, unknown[]][])));
+  appendWorkforceDemo(new SnapshotTx(new Map(Object.entries(dataset) as [StoreName, unknown[]][])));
   return dataset;
 }
