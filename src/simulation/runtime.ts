@@ -142,12 +142,13 @@ export class SimulationRuntime {
             g.userId === userId &&
             within(now, g.validFrom, g.validUntil),
         );
+      // null means organisation-wide; a missing grant means nothing. Copies never alias storage.
+      const copy = (ids: string[] | null | undefined) =>
+        ids === null ? null : Object.freeze([...(ids ?? [])]);
       return {
-        memberIds: grant?.memberIds ?? [],
-        externalKeys: grant?.externalKeys ?? [],
+        memberIds: copy(grant?.memberIds),
+        externalKeys: copy(grant?.externalKeys),
         managerId: grant?.managerId ?? null,
-        ...(grant?.memberIds === null ? { memberIds: null } : {}),
-        ...(grant?.externalKeys === null ? { externalKeys: null } : {}),
       };
     });
     const ctx: CallContext = Object.freeze({
@@ -158,7 +159,7 @@ export class SimulationRuntime {
       correlationId: actor.correlationId,
       demonstration: Object.freeze({
         condition,
-        organisationIds: [],
+        organisationIds: Object.freeze([]),
         workforce: Object.freeze(workforce),
       }),
     });

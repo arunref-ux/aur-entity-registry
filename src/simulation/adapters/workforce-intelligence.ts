@@ -10,9 +10,10 @@ import type {
   TasksCalendarService,
   WorkforceIntelligenceService,
 } from "@/contracts/workforce";
-import { calendarDate, type ExecutionStep } from "@/domain/financial";
+import type { ExecutionStep } from "@/domain/financial";
 import {
   WORKFORCE_QUESTIONS,
+  coversReportingDay,
   shiftStarted,
   within,
   type WorkforceResult,
@@ -217,6 +218,30 @@ export function createWorkforceIntelligence(
           const checkIns = new Map<string, string>();
           let identityComplete = attendance !== null;
           const unresolved: UnresolvedPunch[] = [];
+          // Source instances with unresolved or failed identity evidence; internal, never returned.
+          const uncertainSources = new Set<string>();
+          const sourceCovered = (source: { sourceInstanceId: string; namespace: string }) =>
+            (attendance?.coverage ?? []).some(
+              (c) =>
+                c.tenantId === input.tenantId &&
+                c.sourceInstanceId === source.sourceInstanceId &&
+                c.namespace === source.namespace &&
+                coversReportingDay(c, input.asOf),
+            );
+          const associations = new Map(
+            (
+              (await execute(
+                "Entity Registry",
+                "Verify authorised external identity scope for the reporting day",
+                () =>
+                  apps.entityRegistry.getWorkforceAssociationCoverage(
+                    { asOf: input.asOf, memberIds: members.map((m) => m.memberId) },
+                    downstream,
+                  ),
+                (r) => r.length,
+              )) ?? []
+            ).map((a) => [a.memberId, a]),
+          );
           const cache = new Map<
             string,
             Awaited<ReturnType<EntityRegistryService["getEntity"]>>["data"] | null
@@ -247,10 +272,12 @@ export function createWorkforceIntelligence(
             const identity = resolved?.results[0];
             if (identity?.resolutionStatus === "RESTRICTED") {
               identityComplete = false;
+              uncertainSources.add(p.sourceInstanceId);
               continue;
             }
             if (!identity?.entityInternalId) {
               identityComplete = false;
+              uncertainSources.add(p.sourceInstanceId);
               if (resolved && scope.externalKeys === null)
                 unresolved.push({
                   punch: p,
@@ -288,8 +315,16 @@ export function createWorkforceIntelligence(
             )
               checkIns.set(member.memberId, p.at);
             // Inactive or non-direct employees are not missing evidence for authorised active members.
-            if (!entity) identityComplete = false;
+            if (!entity) {
+              identityComplete = false;
+              uncertainSources.add(p.sourceInstanceId);
+            }
           }
+          if (
+            input.questionId === "WI-01" &&
+            members.some((m) => !associations.get(m.memberId)?.complete)
+          )
+            identityComplete = false;
           if (!identityComplete && scope.externalKeys !== null)
             qualifications.push(
               "External identity evidence incomplete within your permitted scope; no employee attribution or negative conclusion.",
@@ -317,7 +352,16 @@ export function createWorkforceIntelligence(
                   ]
                 : [];
             });
-            if (!attendance || !identityComplete) result.status = "PARTIAL";
+            const applicable = [
+              ...(attendance?.identities ?? []),
+              ...[...associations.values()].flatMap((a) => a.sources),
+            ];
+            const covered = applicable.length > 0 && applicable.every(sourceCovered);
+            if (!covered)
+              qualifications.push(
+                "Attendance coverage is incomplete or missing for the reporting day; this check-in list may be partial. Verified check-ins shown remain valid.",
+              );
+            if (!covered || !identityComplete) result.status = "PARTIAL";
           } else {
             const identityCoveredMembers = new Set<string>();
             for (const external of attendance?.identities ?? []) {
@@ -337,6 +381,7 @@ export function createWorkforceIntelligence(
                   ),
                 (r) => r.results.filter((i) => i.resolutionStatus === "RESOLVED").length,
               );
+              if (!resolution) uncertainSources.add(external.sourceInstanceId);
               const id = resolution?.results[0]?.entityInternalId;
               if (!id) continue;
               if (!cache.has(id))
@@ -349,6 +394,7 @@ export function createWorkforceIntelligence(
                     () => 1,
                   ),
                 );
+              if (!cache.get(id)) uncertainSources.add(external.sourceInstanceId);
               const ref = cache.get(id)?.entity.masterSourceReference;
               if (
                 ref?.sourceObjectType === "TEAM_MEMBER" &&
@@ -414,37 +460,21 @@ export function createWorkforceIntelligence(
                 row.outcome = "APPROVED_OFF_SITE";
                 row.evidence.push("Approved off-site assignment applies at the reporting instant.");
               } else {
-                const start = `${calendarDate(input.asOf)}T00:00:00+05:30`;
-                const sourceComplete =
+                const association = associations.get(member.memberId);
+                // A check-in from any verified source counts, so each one needs complete evidence.
+                const applicableSources = new Set([
+                  ...(schedule?.sourceInstanceIds ?? []),
+                  ...(association?.sources ?? []).map((s) => s.sourceInstanceId),
+                ]);
+                const enough =
                   !!schedule &&
                   schedule.sourceInstanceIds.length > 0 &&
-                  schedule.sourceInstanceIds.every((id) =>
-                    attendance?.coverage.some(
-                      (c) =>
-                        c.sourceInstanceId === id &&
-                        c.available &&
-                        Date.parse(c.from) <= Date.parse(start) &&
-                        Date.parse(c.through) >= Date.parse(input.asOf),
-                    ),
-                  );
-                // Unresolved punches can affect only schedules using their source; restricted resolution is conservatively unassessed.
-                const unresolvedApplicable =
-                  !!schedule &&
-                  unresolved.some((u) =>
-                    schedule.sourceInstanceIds.includes(u.punch.sourceInstanceId),
-                  );
-                const restrictedOrUnavailable =
-                  trace.some((t) => t.service === "Entity Registry" && t.status !== "SUCCESS") ||
-                  (!identityComplete && unresolved.length === 0);
-                const enough =
-                  !!schedules &&
-                  !!schedule &&
                   schedule.sourceInstanceIds.every((instance) =>
                     identityCoveredMembers.has(JSON.stringify([instance, member.memberId])),
                   ) &&
-                  sourceComplete &&
-                  !unresolvedApplicable &&
-                  !restrictedOrUnavailable &&
+                  !!association?.complete &&
+                  association.sources.every(sourceCovered) &&
+                  ![...applicableSources].some((id) => uncertainSources.has(id)) &&
                   (input.questionId !== "WI-03" || (leave !== null && exceptions !== null));
                 if (enough) {
                   row.outcome =
@@ -471,9 +501,7 @@ export function createWorkforceIntelligence(
         if (
           result.unassessedCount ||
           qualifications.some((q) => q.includes("unavailable") || q.includes("restricted")) ||
-          result.coverage.some(
-            (c) => !c.available || Date.parse(c.through) < Date.parse(input.asOf),
-          )
+          result.coverage.some((c) => !coversReportingDay(c, input.asOf))
         ) {
           if (result.status === "COMPLETE") result.status = "PARTIAL";
         }

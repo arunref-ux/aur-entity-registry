@@ -1,4 +1,4 @@
-import { ApiError, type RequestOptions } from "@/contracts/api";
+import { ApiError, type CallContext, type RequestOptions } from "@/contracts/api";
 import type { AccessControlService } from "@/contracts/services";
 import { decideAccess, PERMISSIONS, type InstanceScope, type Permission } from "@/domain/access";
 import type { SimulationRuntime } from "../runtime";
@@ -13,7 +13,13 @@ export function createAccessControl(runtime: SimulationRuntime): AccessControlSe
             "ACCESS_DENIED",
             "Workforce services require a controlled common reporting instant.",
           );
-        return ctx.demonstration.workforce;
+        // Detached copy: changing a response never changes the permissions of the issued context.
+        const { memberIds, externalKeys, managerId } = ctx.demonstration.workforce;
+        return {
+          memberIds: memberIds && [...memberIds],
+          externalKeys: externalKeys && [...externalKeys],
+          managerId,
+        };
       }),
     getBusinessScope: (input, options) =>
       runtime.call(options, async (ctx, downstream) => {
@@ -67,6 +73,15 @@ export function createAccessControl(runtime: SimulationRuntime): AccessControlSe
       }),
   };
   return access;
+}
+
+/** Business delegation uses scoped operations only; general registry and mapping reads are refused. */
+export function denyGeneralDelegatedRead(ctx: CallContext): void {
+  if (ctx.demonstration)
+    throw new ApiError(
+      "ACCESS_DENIED",
+      "General registry operations are not available in business demonstrations.",
+    );
 }
 
 /** Every protected operation starts here. Returns the source instances the actor may see. */

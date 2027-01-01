@@ -20,7 +20,7 @@ import { formatDateTime, toMillis } from "@/domain/time";
 import type { SimulationRuntime } from "../runtime";
 import type { StoreName } from "../storage/schema";
 import type { WriteTx } from "../storage/transaction";
-import { authorise } from "./access-control";
+import { authorise, denyGeneralDelegatedRead } from "./access-control";
 import { appendEvent, snapshotOf } from "./audit";
 import { listSourceViews, readSource, type ProviderMap } from "./connector-registry";
 import { matches, matchesSearch } from "./paging";
@@ -304,6 +304,7 @@ export function createEntityMapping(
     getMapping: (id, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "mapping.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         return runtime.read(ctx, REGISTRY_STORES, (tx) => {
           const mapping = tx.get("mappings", id);
           if (!mapping || !projectRegistry(tx, ctx, scope).sources.has(mapping.sourceRecordId))
@@ -315,6 +316,7 @@ export function createEntityMapping(
     compare: (sourceRecordId, entityId, options) =>
       runtime.call(options, async (ctx, downstream) => {
         const scope = await authorise(access, "mapping.view", downstream);
+        denyGeneralDelegatedRead(ctx);
         const projection = await project(ctx, scope);
         const source = projection.sources.get(sourceRecordId);
         const target = projection.entities.get(entityId);

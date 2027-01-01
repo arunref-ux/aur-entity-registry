@@ -1,4 +1,4 @@
-import type { ExecutionStep } from "./financial";
+import { calendarDate, type ExecutionStep } from "./financial";
 export type WorkforcePersona =
   "BUSINESS_OWNER" | "WORKFORCE_MANAGER" | "WORKFORCE_EMPLOYEE" | "ACCOUNTANT";
 export type WorkforceCondition =
@@ -164,3 +164,10 @@ export const within = (at: string, from: string, until: string | null) =>
   Date.parse(at) >= Date.parse(from) && (until === null || Date.parse(at) < Date.parse(until));
 export const shiftStarted = (s: WorkforceSchedule, at: string) =>
   s.working && Date.parse(at) >= Date.parse(s.start) + s.graceMinutes * 60_000;
+/** Local midnight of the reporting day; both demonstration tenants use Asia/Kolkata. */
+export const reportingDayStart = (asOf: string) => `${calendarDate(asOf)}T00:00:00+05:30`;
+/** Usable from local midnight through the reporting instant. */
+export const coversReportingDay = (c: AttendanceCoverage, asOf: string) =>
+  c.available &&
+  Date.parse(c.from) <= Date.parse(reportingDayStart(asOf)) &&
+  Date.parse(c.through) >= Date.parse(asOf);

@@ -1,4 +1,4 @@
-import { externalKey } from "@/domain/workforce";
+import { externalKey, reportingDayStart } from "@/domain/workforce";
 import { ApiError, type CallContext } from "@/contracts/api";
 import type {
   AccessControlService,
@@ -8,11 +8,16 @@ import type {
   SourceRecordView,
 } from "@/contracts/services";
 import { inScope } from "@/domain/access";
-import { effectiveMapping, isPending, operationalStatus } from "@/domain/mapping-rules";
+import {
+  effectiveMapping,
+  isPending,
+  operationalStatus,
+  wasVerified,
+} from "@/domain/mapping-rules";
 import type { CanonicalEntity } from "@/domain/models";
 import { toMillis } from "@/domain/time";
 import type { SimulationRuntime } from "../runtime";
-import { authorise } from "./access-control";
+import { authorise, denyGeneralDelegatedRead } from "./access-control";
 import { appendEvent, visibleEvents } from "./audit";
 import type { ProviderMap } from "./connector-registry";
 import { matches, matchesSearch, paginate } from "./paging";
@@ -35,13 +40,6 @@ function permittedIdentity(ctx: CallContext, entity: CanonicalEntity): boolean {
   return (
     !!ref && ref.sourceObjectType === "BUSINESS_ORGANISATION" && ids.includes(ref.sourceRecordId)
   );
-}
-function denyGeneralDelegatedRead(ctx: CallContext): void {
-  if (ctx.demonstration)
-    throw new ApiError(
-      "ACCESS_DENIED",
-      "General registry operations are not available in business demonstrations.",
-    );
 }
 
 function coverage(views: SourceRecordView[]) {
@@ -369,6 +367,71 @@ export function createEntityRegistry(
             };
           });
           return { results };
+        });
+      }),
+
+    getWorkforceAssociationCoverage: (input, options) =>
+      runtime.call(options, async (ctx, downstream) => {
+        await authorise(access, "mapping.view", downstream);
+        const workforce = ctx.demonstration?.workforce;
+        if (!workforce || input.asOf !== ctx.now)
+          throw new ApiError(
+            "ACCESS_DENIED",
+            "Association coverage requires a controlled workforce reporting instant.",
+          );
+        await runtime.assertAvailable("ENTITY_REGISTRY", ctx);
+        const { memberIds, externalKeys } = workforce;
+        const from = toMillis(reportingDayStart(ctx.now));
+        const until = toMillis(ctx.now);
+        return runtime.read(ctx, ["entities", "mappings", "sourceRecords"], (tx) => {
+          const members = new Map(
+            tx
+              .all("entities")
+              .filter((e) => e.tenantId === ctx.tenantId)
+              .flatMap((e) =>
+                e.masterSourceReference?.sourceObjectType === "TEAM_MEMBER"
+                  ? [[e.id, e.masterSourceReference.sourceRecordId] as const]
+                  : [],
+              ),
+          );
+          const records = new Map(
+            tx
+              .all("sourceRecords")
+              .filter((r) => r.tenantId === ctx.tenantId && r.sourceObjectType === "EMPLOYEE")
+              .map((r) => [r.id, r]),
+          );
+          const associations = tx.all("mappings").flatMap((mapping) => {
+            const memberId = members.get(mapping.canonicalEntityId);
+            const record = records.get(mapping.sourceRecordId);
+            if (mapping.tenantId !== ctx.tenantId || !memberId || !record) return [];
+            const start = mapping.effectiveFrom ? toMillis(mapping.effectiveFrom) : Infinity;
+            const end = mapping.effectiveUntil ? toMillis(mapping.effectiveUntil) : Infinity;
+            // Any part of the reporting interval counts, not only the reporting instant.
+            const verified = wasVerified(mapping) && start <= until && end > from && start < end;
+            if (!verified && !isPending(mapping)) return [];
+            const permitted =
+              externalKeys === null ||
+              externalKeys.includes(
+                externalKey(record.sourceInstanceId, record.namespace, record.sourceRecordId),
+              );
+            return [{ memberId, record, verified, permitted }];
+          });
+          return [...new Set(input.memberIds)]
+            .filter((id) => memberIds === null || memberIds.includes(id))
+            .map((memberId) => {
+              const own = associations.filter((a) => a.memberId === memberId);
+              return {
+                memberId,
+                // Derived from associations alone; hidden punches are never consulted.
+                complete: own.every((a) => a.permitted),
+                sources: own
+                  .filter((a) => a.permitted && a.verified)
+                  .map(({ record }) => ({
+                    sourceInstanceId: record.sourceInstanceId,
+                    namespace: record.namespace,
+                  })),
+              };
+            });
         });
       }),
 

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/select";
 import {
   WORKFORCE_QUESTIONS,
+  coversReportingDay,
   type WorkforcePersona,
   type WorkforceCondition,
   type WorkforceResult,
@@ -359,7 +360,7 @@ export function WorkforcePlayground() {
                   {formatDateTime(c.through)} ·{" "}
                   {!c.available
                     ? "Unavailable"
-                    : Date.parse(c.through) < Date.parse(result.input.asOf)
+                    : !coversReportingDay(c, result.input.asOf)
                       ? "Insufficient coverage"
                       : "Covered through reporting instant"}
                 </p>

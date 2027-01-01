@@ -11,7 +11,7 @@ import type {
 import type { Permission } from "@/domain/access";
 import type { SourceAttributes, SourceProvider, SourceRecord } from "@/domain/models";
 import type { SimulationRuntime } from "../runtime";
-import { authorise } from "./access-control";
+import { authorise, denyGeneralDelegatedRead } from "./access-control";
 import { matches, paginate } from "./paging";
 import {
   countStatuses,
@@ -63,6 +63,7 @@ export const listSourceViews = (
 ) =>
   runtime.call(options, async (ctx, downstream): Promise<SourceRecordPage> => {
     const scope = await authorise(access, permission, downstream);
+    denyGeneralDelegatedRead(ctx);
     return runtime.read(ctx, REGISTRY_STORES, (tx) => {
       const rows = filterSources(projectRegistry(tx, ctx, scope).sources.values(), query);
       const shown = rows.filter((v) =>

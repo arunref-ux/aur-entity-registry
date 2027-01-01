@@ -1,4 +1,4 @@
-# Entity Registry v1.0 — Phase 2B
+# Entity Registry v1.0 — Phase 2B.1
 
 Internal implementation reference for Aurumi developers, testers and documentation writers. This is not published product documentation; Doc Studio owns that.
 
@@ -210,6 +210,16 @@ PostgreSQL should enforce non-overlapping verified windows with an exclusion con
 
 ## 12. Release Changes
 
+### Entity Registry v1.0 — Phase 2B.1
+
+- B01: issued workforce grants hold frozen copies; `getWorkforceScope` returns a detached copy, so changing a response never changes permissions.
+- B02: business delegation cannot call `listMappings`, `getMapping`, `compare` or the source record lists. Scoped `resolve` and `getEntity`, and ordinary administrator operations, are unchanged.
+- B03: a missing check-in also requires the caller's authorised keys to cover every association of that employee during the reporting day. Otherwise the result is a neutral UNASSESSED, identical with or without hidden activity.
+- B04: coverage must match tenant, source instance and namespace, from local midnight through the reporting instant.
+- B05: WI-01 is PARTIAL and qualified when coverage is short or missing, with or without punches. Verified check-ins remain.
+- B06: unresolved or failed identity evidence is tracked per source instance, so it blocks only employees who use that source.
+- No stored-record, migration, seed or dependency change.
+
 ### Entity Registry v1.0 — Phase 2B
 
 - Added WI-01–WI-05 to the existing Integration Playground with independent workforce scope, effective external resolution, native leave/task interoperability and authorised evidence coverage.
@@ -369,15 +379,16 @@ Keep HTTP implementations behind the same typed contracts and swap them at the c
 
 ### Application ownership and contracts
 
-| Owner                          | Contract / operation                                | Data                                                                                            |
-| ------------------------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Access Control                 | `getWorkforceScope`                                 | Effective authorised member IDs, external keys and manager context                              |
-| Team Management                | `getWorkforceMembers`                               | Names, departments, effective employment and permitted reporting relationships                  |
-| eSSL                           | `getPunches`                                        | Day-to-reporting-instant punches, external identity roster and synchronisation coverage windows |
-| Attendance & Leave             | `getSchedules`, `getApprovedLeave`, `getExceptions` | Working shifts/grace, approved indicator only, approved off-site intervals                      |
-| Tasks & Calendar               | `getTasks`                                          | Incomplete critical tasks due on the tenant-local reporting date                                |
-| Entity Registry                | Existing `resolve`, `getEntity`                     | Verified effective external association and immutable native Team Member reference              |
-| Simulated intelligence adapter | `workforceIntelligence.run`                         | Targeted WI-01–WI-05 composition and sanitised actual-service execution trace                   |
+| Owner                          | Contract / operation                                | Data                                                                                                 |
+| ------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Access Control                 | `getWorkforceScope`                                 | Effective authorised member IDs, external keys and manager context                                   |
+| Team Management                | `getWorkforceMembers`                               | Names, departments, effective employment and permitted reporting relationships                       |
+| eSSL                           | `getPunches`                                        | Day-to-reporting-instant punches, external identity roster and synchronisation coverage windows      |
+| Attendance & Leave             | `getSchedules`, `getApprovedLeave`, `getExceptions` | Working shifts/grace, approved indicator only, approved off-site intervals                           |
+| Tasks & Calendar               | `getTasks`                                          | Incomplete critical tasks due on the tenant-local reporting date                                     |
+| Entity Registry                | Existing `resolve`, `getEntity`                     | Verified effective external association and immutable native Team Member reference                   |
+| Entity Registry                | `getWorkforceAssociationCoverage`                   | Per permitted member: whether authorised keys cover all associations that day, and permitted sources |
+| Simulated intelligence adapter | `workforceIntelligence.run`                         | Targeted WI-01–WI-05 composition and sanitised actual-service execution trace                        |
 
 Workforce contracts are in `src/contracts/workforce.ts`; business models and pure interval helpers in `src/domain/workforce.ts`. Production adapters remain independently replaceable through the existing composition root. The UI never imports simulation code.
 
@@ -398,7 +409,7 @@ The reporting instant is forwarded unchanged through each application; Entity Re
 
 Positive evidence: earliest verified qualifying IN punch per effective authorised member; multiple punches count once. A later deactivation or reassignment preserves earlier punch attribution through the existing effective-dated mapping service.
 
-Negative evidence requires a working eligible schedule, complete applicable source coverage from local midnight through the reporting instant, a verified external roster association for that employee, and no potentially relevant unresolved punch. Unresolved punches conservatively prevent negatives for schedules using the same source, without attributing the punch to a candidate. Restricted/unavailable identity evidence remains unassessed. WI-03 additionally requires available authorised leave and exception evidence; approved explanations are shown separately, not counted as unexplained missing check-ins. No row labels an employee absent solely because no punch exists.
+Negative evidence requires a working eligible schedule, a verified external roster association on each scheduled source, authorised keys covering every association of that employee during the reporting day, complete coverage of each associated source (tenant, instance and namespace) from local midnight through the reporting instant, and no potentially relevant unresolved punch. Verified associations effective for any part of the day and pending suggestions or conflicts naming the employee both count. Entity Registry answers only complete or incomplete per permitted member, from associations and never from punches. The answer never says why evidence is insufficient. Unresolved punches conservatively prevent negatives for schedules using the same source, without attributing the punch to a candidate. Restricted/unavailable identity evidence remains unassessed. WI-03 additionally requires available authorised leave and exception evidence; approved explanations are shown separately, not counted as unexplained missing check-ins. No row labels an employee absent solely because no punch exists.
 
 Trace steps are actual outer participating-service calls with measured durations, authorised result counts and neutral summaries. Failed/restricted calls contain no raw service response. Context changes, Clear Results and tab/persona/tenant/reporting changes discard completed or late responses.
 

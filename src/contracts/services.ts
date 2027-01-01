@@ -215,6 +215,13 @@ export interface ResolveResult {
 
 /* ---- Services: replace an implementation with a FastAPI client to go live ---- */
 
+export interface WorkforceAssociationCoverage {
+  memberId: string;
+  complete: boolean;
+  /** Authorised verified sources only. */
+  sources: { sourceInstanceId: string; namespace: string }[];
+}
+
 export interface EntityRegistryService {
   listEntityTypes(options?: RequestOptions): Reply<EntityType[]>;
   listEntities(query: EntityQuery, options?: RequestOptions): Reply<Page<EntityView>>;
@@ -223,6 +230,14 @@ export interface EntityRegistryService {
   getNativeDetails(id: string, options?: RequestOptions): Reply<NativeDetails | null>;
   registerProvisional(input: RegisterProvisionalInput, options?: RequestOptions): Reply<EntityView>;
   resolve(input: ResolveInput, options?: RequestOptions): Reply<{ results: ResolveResult[] }>;
+  /**
+   * Whether the caller's authorised external keys cover every association of each permitted member
+   * during the reporting day. Never identifies a key, association or activity outside scope.
+   */
+  getWorkforceAssociationCoverage(
+    input: { asOf: string; memberIds: string[] },
+    options?: RequestOptions,
+  ): Reply<WorkforceAssociationCoverage[]>;
   getDashboardSummary(options?: RequestOptions): Reply<DashboardSummary>;
 }
 

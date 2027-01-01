@@ -38,3 +38,8 @@
 - [x] Verify browser journeys, frozen install, type-check, lint and production build; update reference and commit without deploying.
 
 Phase 2B verification: 145 tests passed (109 retained plus 36 new), zero failures/skips. Frozen install, latest platform type-check and production build pass. ESLint: zero errors, 12 existing warnings. Twelve Chromium journeys pass including native-only WI-04, mapping confirmation/refresh, permission failures, date/persona clearing, financial baseline and mobile layout. No deployment.
+
+# Phase 2B.1
+
+- [x] B01–B06 corrected with focused regressions; details in the implementation reference release changes.
+- [x] 170 tests pass (145 retained plus 25 new). Frozen install, type-check, production build and 14 Chromium checks pass; lint has 0 errors and 12 existing warnings. Nothing deployed.
