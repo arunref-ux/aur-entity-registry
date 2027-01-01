@@ -14,9 +14,9 @@
 
 # Phase 2A
 
-- [ ] Correct temporary review-origin lifecycle and retain navigation regressions.
-- [ ] Add financial contracts, isolated service adapters and additive persistent demonstration data.
-- [ ] Implement controlled business entitlements, outages and sanitised execution traces.
-- [ ] Add the internal Integration Playground with all five questions and invoice evidence.
-- [ ] Verify actual mapping changes, migration, accounting rules and browser journeys.
-- [ ] Update implementation reference and completion matrix; run checks and commit without deploying.
+- [x] Correct temporary review-origin lifecycle and retain navigation regressions.
+- [x] Add financial contracts, isolated service adapters and additive persistent demonstration data.
+- [x] Implement controlled business entitlements, outages and sanitised execution traces.
+- [x] Add the internal Integration Playground with all five questions and invoice evidence.
+- [x] Verify actual mapping changes, migration, accounting rules and browser journeys.
+- [x] Updated implementation reference; acceptance criteria verified through 90 tests and twelve browser journey checks. Type-check and build passed; lint has 0 errors and 12 existing warnings. Commit without deploying.

@@ -238,9 +238,6 @@ describe("Playground result isolation", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
     );
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
-    );
     fireEvent.click(screen.getByRole("button", { name: "Run Intelligence" }));
     await screen.findByRole("table", { name: "Financial intelligence results" });
     await act(async () => {
@@ -284,9 +281,6 @@ describe("Playground result isolation", () => {
         }),
     );
     const router = await open("/integration-playground");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
-    );
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Run Intelligence" })).toBeEnabled(),
     );

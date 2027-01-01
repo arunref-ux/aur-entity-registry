@@ -126,6 +126,8 @@ export class SimulationRuntime {
   commit<T>(ctx: CallContext, stores: StoreName[], fn: (tx: WriteTx) => T): Promise<T> {
     return this.driver.mutate(["simulation", ...stores], (tx) => {
       this.assertCurrent(ctx, readState(tx));
+      if (ctx.demonstration)
+        throw new ApiError("ACCESS_DENIED", "Controlled business demonstrations are read-only.");
       return fn(tx);
     });
   }

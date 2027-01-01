@@ -7,6 +7,7 @@ import {
   type IntelligenceInput,
   type Invoice,
 } from "@/domain/financial";
+import { SimulationRuntime } from "@/simulation/runtime";
 import { createSimulatedServices } from "@/simulation";
 import { createDemoDataset, DEFAULT_NOW } from "@/simulation/seed/dataset";
 import { appendFinancialDemo } from "@/simulation/seed/financial";
@@ -292,6 +293,24 @@ describe("Actual financial services and mapping state", () => {
   });
 });
 describe("Business entitlements, failures and traces", () => {
+  it("Controlled synthetic business contexts cannot commit writes even with a valid issued handle", async () => {
+    const runtime = new SimulationRuntime(driver);
+    await expect(
+      runtime.call(undefined, async (actor) => {
+        const delegated = await runtime.demonstration(
+          actor,
+          INPUT.tenantId,
+          INPUT.persona,
+          INPUT.asOf,
+          "NORMAL",
+        );
+        const ctx = delegated.upstream;
+        if (!ctx) throw new Error("Missing delegated context");
+        return runtime.commit(ctx, ["invoices"], (tx) => tx.clear("invoices"));
+      }),
+    ).rejects.toMatchObject({ code: "ACCESS_DENIED" });
+    expect((await run()).totalOutstandingMinor).toBe(254500000);
+  });
   it("Tally provider enforces delegated scope and every part of the complete source identity", async () => {
     const source = await ledger("LED-342");
     for (const patch of [
